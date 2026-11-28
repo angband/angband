@@ -902,10 +902,6 @@ void process_player(void)
 		if (cmd_get_nrepeats() > 0) {
 			event_signal(EVENT_COMMAND_REPEAT);
 		} else {
-			/* Check monster recall */
-			if (player->upkeep->monster_race)
-				player->upkeep->redraw |= (PR_MONSTER);
-
 			/* Place cursor on player/target */
 			event_signal(EVENT_REFRESH);
 		}
