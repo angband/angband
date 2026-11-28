@@ -1030,9 +1030,10 @@ bool borg_caution(void)
         }
     }
 
-    /* If I am waiting for recall,  & safe, then stay put. */
+    /* If I am waiting for recall, & safe, and not taking damage, stay put. */
     if (borg.goal.recalling && borg_check_rest(borg.c.y, borg.c.x)
-        && borg.trait[BI_CDEPTH] && !borg.trait[BI_ISHUNGRY]) {
+        && borg.trait[BI_CDEPTH] && !borg.trait[BI_ISHUNGRY]
+        && !borg.trait[BI_ISPOISONED] && !borg.trait[BI_ISCUT]) {
         /* rest here until lift off */
         borg_note("# Resting for Recall.");
         borg_keypress('R');
@@ -1046,6 +1047,10 @@ bool borg_caution(void)
 
         return true;
     }
+
+    /* Waiting for recall but not resting: the heal is skipped when fleeing */
+    if (borg.goal.fleeing && borg.goal.recalling && borg_heal(pos_danger))
+        return true;
 
     /* If I am waiting for recall in town */
     if (borg.goal.recalling && borg.goal.recalling <= (borg_game_ratio * 2)
