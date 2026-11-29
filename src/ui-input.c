@@ -1901,8 +1901,14 @@ ui_event textui_get_command(int *count)
 			move_cursor_relative(player->grid.y, player->grid.x);
 		}
 
+		if (character_dungeon) {
+			allow_animations();
+		}
+
 		/* Get a command */
 		ke = inkey_ex();
+
+		disallow_animations();
 
 		/* Toggle off cursor */
 		if (OPT(player, highlight_player)) {

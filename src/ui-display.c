@@ -1443,7 +1443,7 @@ static void hack_map(game_event_type type, game_event_data *data, void *user)
  * Animations.
  * ------------------------------------------------------------------------ */
 
-static bool animations_allowed = true;
+static bool animations_allowed = false;
 /**
  * A counter to select the step color from the flicker table.
  */
@@ -1492,7 +1492,10 @@ static void do_animation(void)
 }
 
 /**
- * Set animations to allowed
+ * Set animations to allowed.
+ *
+ * Animations start out off and should only be enabled when useful.  For
+ * example, when the game is awaiting a player's command in the dungeon.
  */
 void allow_animations(void)
 {
@@ -1500,7 +1503,10 @@ void allow_animations(void)
 }
 
 /**
- * Set animations to disallowed
+ * Set animations to disallowed.
+ *
+ * Animations start out off and should only be enabled when useful.  For
+ * example, when the game is awaiting a player's command in the dungeon.
  */
 void disallow_animations(void)
 {
@@ -1522,8 +1528,6 @@ static void animate(game_event_type type, game_event_data *data, void *user)
 void idle_update(void)
 {
 	if (!animations_allowed) return;
-	if (msg_flag) return;
-	if (!character_dungeon) return;
 	if (!OPT(player, animate_flicker) || (use_graphics != GRAPHICS_NONE))
 		return;
 
