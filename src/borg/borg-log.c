@@ -1072,7 +1072,7 @@ void borg_display_status(void)
                     attr = COLOUR_SLATE;
                 Term_putstr(1, 14, -1, attr, "Pois2");
             } else {
-                if (borg.trait[BI_WB_FIRE3])
+                if (borg.trait[BI_WB_POIS3])
                     attr = COLOUR_BLUE;
                 else
                     attr = COLOUR_SLATE;
