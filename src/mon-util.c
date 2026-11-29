@@ -1468,18 +1468,7 @@ void steal_monster_item(struct monster *mon, int midx)
 			/* Success! */
 			int wake = 35 - player->state.skills[SKILL_STEALTH];
 
-			/*
-			 * Track thefts from the monster's own drop without
-			 * wrapping the counter around.  This is sloppy if the
-			 * monster can pick up or steal and is not a unique:
-			 * cannot distinguish this monster's drop and items
-			 * picked up or stolen that are from another monster
-			 * of the same race.
-			 */
-			if (obj->origin_race == mon->race
-					&& lore->thefts < 65535) {
-				lore->thefts++;
-			}
+			lore_record_player_theft(lore, player, mon->race, obj);
 
 			obj->held_m_idx = 0;
 			pile_excise(&mon->held_obj, obj);
