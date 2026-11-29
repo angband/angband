@@ -21,6 +21,7 @@
 
 #ifdef ALLOW_BORG
 
+#include "../obj-slays.h"
 #include "../ui-menu.h"
 
 #include "borg-init.h"
@@ -28,7 +29,6 @@
 #include "borg-io.h"
 #include "borg-item-val.h"
 #include "borg-store.h"
-#include <obj-slays.h>
 
 
 /*
@@ -84,7 +84,7 @@ void borg_deinscribe(int i)
             /* Choose the item */
             borg_keypress(all_letters_nohjkl[i - INVEN_WIELD]);
 
-        } 
+        }
         else {
             for (int j = 0; j <= INVEN_FEET; j++) {
                 /* Go to quiver (if necessary) */
