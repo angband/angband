@@ -508,6 +508,45 @@ bool lore_record_blow(struct monster_lore *lore, int blow_index)
 
 
 /**
+ * Record in the lore that a player observed a monster waking up.
+ *
+ * \param lore is the lore record for the type of monster observed.
+ * \param p is the player that observed the monster.
+ * \param race points to the race record for the monster that was observed.
+ */
+void lore_record_awakening(struct monster_lore *lore, struct player *p,
+		const struct monster_race *race)
+{
+	if (lore->wake < 255) {
+		lore->wake++;
+		if (!lore->sleep_known && (int)lore->wake * (int)lore->wake
+				> race->sleep) {
+			lore_update(lore, p, race);
+		}
+	}
+}
+
+
+/**
+ * Record in the lore that a player observed a monster ignoring the player.
+ *
+ * \param lore is the lore record for the type of monster observed.
+ * \param p is the player that observed the monster.
+ * \param race points to the race record for the monster that was observed.
+ */
+void lore_record_ignore(struct monster_lore *lore, struct player *p,
+		const struct monster_race *race)
+{
+	if (lore->ignore < 255) {
+		lore->ignore++;
+		if (!lore->sleep_known && lore->ignore == 255) {
+			lore_update(lore, p, race);
+		}
+	}
+}
+
+
+/**
  * Record in the lore that a player died due to a monster.
  *
  * \param lore is the lore record for the type of monster that killed the
@@ -523,6 +562,36 @@ void lore_record_player_death(struct monster_lore *lore, struct player *p,
 		if (p->upkeep->monster_race == race) {
 			p->upkeep->redraw |= (PR_MONSTER);
 		}
+	}
+}
+
+
+/**
+ * Record in the lore that a player stole an item from a monster.
+ *
+ * \param lore is the lore record for the type of monster the player stole
+ * from.
+ * \param p is the player that stole the item.
+ * \param race points to the race record for the victim of the theft.
+ * \param obj points to the object stolen.
+ *
+ * Currently, theft tracking only serves the purpose of preventing a player
+ * from double dipping (or more) into a unique's drop.  However, use a similar
+ * prototype to most of the other lore_record...() functions in case that
+ * changes and a theft has an impact on what is shown for monster recall.
+ */
+void lore_record_player_theft(struct monster_lore *lore, struct player *p,
+		const struct monster_race *race, const struct object *obj)
+{
+	(void)p;
+	/*
+	 * Only want to track thefts from the monster's own drop.  This is
+	 * sloppy if the monster can pick up or steal and is not a unique:
+	 * cannot distinguish this monster's drop from items picked up or
+	 * stolen that are from another monster of the same race.
+	 */
+	if (obj->origin_race == race && lore->thefts < 65535) {
+		lore->thefts++;
 	}
 }
 

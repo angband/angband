@@ -121,8 +121,14 @@ void lore_learn_flags_if_visible(struct monster_lore *lore, struct player *p,
 		const struct monster *mon, ...);
 
 bool lore_record_blow(struct monster_lore *lore, int blow_index);
+void lore_record_awakening(struct monster_lore *lore, struct player *p,
+		const struct monster_race *race);
+void lore_record_ignore(struct monster_lore *lore, struct player *p,
+		const struct monster_race *race);
 void lore_record_player_death(struct monster_lore *lore, struct player *p,
 		const struct monster_race *race);
+void lore_record_player_theft(struct monster_lore *lore, struct player *p,
+		const struct monster_race *race, const struct object *obj);
 void lore_record_player_victory(struct monster_lore *lore, struct player *p,
 		const struct monster_race *race);
 void lore_record_sighting(struct monster_lore *lore, struct player *p,
