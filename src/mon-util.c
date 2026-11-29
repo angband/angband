@@ -407,8 +407,8 @@ void update_mon(struct monster *mon, struct chunk *c, bool full)
 	if (flag) {
 		/* Learn about the monster's mind */
 		if (telepathy_ok) {
-			flags_set(lore->flags, RF_SIZE, RF_EMPTY_MIND, RF_WEIRD_MIND,
-					  RF_SMART, RF_STUPID, FLAG_END);
+			lore_learn_flags(lore, player, mon->race, RF_EMPTY_MIND,
+				RF_WEIRD_MIND, RF_SMART, RF_STUPID, RF_MAX);
 		}
 
 		/* It was previously unseen */
