@@ -1300,9 +1300,6 @@ bool target_set_interactive(int mode, int x, int y, bool allow_pathfinding)
 	/* Cancel target */
 	target_set_monster(0);
 
-	/* Prevent animations */
-	disallow_animations();
-
 	/* Calculate the window location for the help prompt */
 	Term_get_size(&wid, &hgt);
 	help_prompt_loc = hgt - 1;
@@ -1662,9 +1659,6 @@ bool target_set_interactive(int mode, int x, int y, bool allow_pathfinding)
 
 	mem_free(path_attr);
 	mem_free(path_char);
-
-	/* Allow animations again */
-	allow_animations();
 
 	return target_is_set();
 }
