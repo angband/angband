@@ -371,6 +371,7 @@ static int test_missing_dice0(void *state) {
 	/* Set up a new effect. */
 	enum parser_error r = parser_parse(p, "effect:DAMAGE");
 	struct trap_kind *t;
+	struct effect *e;
 
 	eq(r, PARSE_ERROR_NONE);
 	/*
@@ -381,8 +382,11 @@ static int test_missing_dice0(void *state) {
 	eq(r, PARSE_ERROR_NONE);
 	t = (struct trap_kind*) parser_priv(p);
 	notnull(t);
-	notnull(t->effect);
-	null(t->effect->dice);
+	e = t->effect;
+	notnull(e);
+	while (e->next) e = e->next;
+	eq(e->index, EF_DAMAGE);
+	null(e->dice);
 	ok;
 }
 
@@ -406,6 +410,7 @@ static int test_expr_bad0(void *state) {
 
 	eq(r, PARSE_ERROR_NONE);
 	r = parser_parse(p, "dice:$B+10d$S");
+	eq(r, PARSE_ERROR_NONE);
 	/* Try an expression with invalid operations. */
 	r = parser_parse(p, "expr:S:DUNGEON_LEVEL:^ 2");
 	eq(r, PARSE_ERROR_BAD_EXPRESSION_STRING);
@@ -572,6 +577,7 @@ static int test_missing_dice_xtra0(void *state) {
 	/* Set up a new effect. */
 	enum parser_error r = parser_parse(p, "effect-xtra:DAMAGE");
 	struct trap_kind *t;
+	struct effect *e;
 
 	eq(r, PARSE_ERROR_NONE);
 	/*
@@ -582,8 +588,11 @@ static int test_missing_dice_xtra0(void *state) {
 	eq(r, PARSE_ERROR_NONE);
 	t = (struct trap_kind*) parser_priv(p);
 	notnull(t);
-	notnull(t->effect_xtra);
-	null(t->effect_xtra->dice);
+	e = t->effect_xtra;
+	notnull(e);
+	while (e->next) e = e->next;
+	eq(e->index, EF_DAMAGE);
+	null(e->dice);
 	ok;
 }
 
@@ -607,6 +616,7 @@ static int test_expr_xtra_bad0(void *state) {
 
 	eq(r, PARSE_ERROR_NONE);
 	r = parser_parse(p, "dice-xtra:$B+4d$S");
+	eq(r, PARSE_ERROR_NONE);
 	/* Try an expression with invalid operations. */
 	r = parser_parse(p, "expr-xtra:B:DUNGEON_LEVEL:% 9");
 	eq(r, PARSE_ERROR_BAD_EXPRESSION_STRING);
