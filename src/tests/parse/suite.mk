@@ -23,6 +23,7 @@ TESTPROGS += parse/a-info \
 	parse/pain \
 	parse/parse \
 	parse/partrap \
+	parse/pctrap \
 	parse/pit \
 	parse/pprop \
 	parse/proj \
