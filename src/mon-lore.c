@@ -2048,8 +2048,11 @@ void lore_append_spells(textblock *tb, const struct monster_race *race,
 		textblock_append_c(tb, COLOUR_L_RED, "cast spells");
 
 		/* Adverb */
-		if (rf_has(known_flags, RF_SMART))
+		if (rf_has(known_flags, RF_SMART)) {
 			textblock_append(tb, " intelligently");
+		} else if (rf_has(known_flags, RF_STUPID)) {
+			textblock_append(tb, " unintelligently");
+		}
 
 		/* List */
 		textblock_append(tb, " which ");
