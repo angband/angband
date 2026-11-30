@@ -515,221 +515,6 @@ static void borg_parse_aux(char *msg, int len)
         return;
     }
 
-    /* "Your <equipment> is unaffected!"
-     * Note that this check must be before the suffix_pain
-     * because suffix_pain will look for 'is unaffected!' and
-     * assume it is talking about a monster which in turn will
-     * yield to the Player Ghost being created.
-     */
-    if (prefix(msg, "Your ")) {
-        if (suffix(msg, " is unaffected!")) {
-            /* Your equipment ignored the attack.
-             * Ignore the message
-             */
-            return;
-        }
-    } else {
-        /* "It screams in pain." (etc) */
-        for (i = 0; suffix_pain[i]; i++) {
-            /* "It screams in pain." (etc) */
-            if (suffix(msg, suffix_pain[i])) {
-                tmp = strlen(suffix_pain[i]);
-                strnfmt(who, 1 + len - tmp, "%s", msg);
-                strnfmt(buf, 256, "PAIN:%s", who);
-                borg_react(msg, buf);
-                return;
-            }
-        }
-
-        /* "You have killed it." (etc) */
-        for (i = 0; prefix_kill[i]; i++) {
-            /* "You have killed it." (etc) */
-            if (prefix(msg, prefix_kill[i])) {
-                tmp = strlen(prefix_kill[i]);
-                strnfmt(who, 1 + len - (tmp + 1), "%s", msg + tmp);
-                strnfmt(buf, 256, "KILL:%s", who);
-                borg_react(msg, buf);
-                return;
-            }
-        }
-
-        /* "It dies." (etc) */
-        for (i = 0; suffix_died[i]; i++) {
-            /* "It dies." (etc) */
-            if (suffix(msg, suffix_died[i])) {
-                tmp = strlen(suffix_died[i]);
-                strnfmt(who, 1 + len - tmp, "%s", msg);
-                strnfmt(buf, 256, "DIED:%s", who);
-                borg_react(msg, buf);
-                return;
-            }
-        }
-
-        /* "It blinks or telports." (etc) */
-        for (i = 0; suffix_blink[i]; i++) {
-            /* "It teleports." (etc) */
-            if (suffix(msg, suffix_blink[i])) {
-                tmp = strlen(suffix_blink[i]);
-                strnfmt(who, 1 + len - tmp, "%s", msg);
-                strnfmt(buf, 256, "BLINK:%s", who);
-                borg_react(msg, buf);
-                return;
-            }
-        }
-
-        /* "It misses you." */
-        if (suffix(msg, " misses you.")) {
-            tmp = strlen(" misses you.");
-            strnfmt(who, 1 + len - tmp, "%s", msg);
-            strnfmt(buf, 256, "MISS_BY:%s", who);
-            borg_react(msg, buf);
-            return;
-        }
-
-        /* "It is repelled.." */
-        /* treat as a miss */
-        if (suffix(msg, " is repelled.")) {
-            tmp = strlen(" is repelled.");
-            strnfmt(who, 1 + len - tmp, "%s", msg);
-            strnfmt(buf, 256, "MISS_BY:%s", who);
-            borg_react(msg, buf);
-            return;
-        }
-
-        /* "It hits you." (etc) */
-        for (i = 0; suffix_hit_by.messages[i].message_p1; i++) {
-            /* "It hits you." (etc) */
-            if (borg_message_contains(msg, &suffix_hit_by.messages[i])) {
-                char *start = strstr(msg, suffix_hit_by.messages[i].message_p1);
-                if (start) {
-                    strnfmt(who, (start - msg), "%s", msg);
-                    strnfmt(buf, 256, "HIT_BY:%s", who);
-                    borg_react(msg, buf);
-
-                    /* If I was hit, then I am not on a glyph */
-                    if (track_glyph.num) {
-                        /* erase them all and
-                         * allow the borg to scan the screen and rebuild the
-                         * array. He won't see the one under him though.  So a
-                         * special check must be made.
-                         */
-                        /* Remove the entire array */
-                        for (i = 0; i < track_glyph.num; i++) {
-                            /* Stop if we already new about this glyph */
-                            track_glyph.x[i] = 0;
-                            track_glyph.y[i] = 0;
-                        }
-                        track_glyph.num = 0;
-
-                        /* Check for glyphs under player -- Cheat*/
-                        if (square_iswarded(cave, borg.c)) {
-                            track_glyph.x[track_glyph.num] = borg.c.x;
-                            track_glyph.y[track_glyph.num] = borg.c.y;
-                            track_glyph.num++;
-                        }
-                    }
-                    return;
-                }
-            }
-        }
-
-        for (i = 0; spell_invis_msgs.messages[i].message_p1; i++) {
-            /* get rid of the messages that aren't for invisible spells */
-            if (!prefix(msg, "Something ") && !prefix(msg, "You "))
-                break;
-            if (borg_message_contains(msg, &spell_invis_msgs.messages[i])) {
-                strnfmt(buf, 256, "SPELL_%03d:%s", spell_invis_msgs.index[i],
-                    "Something");
-                borg_react(msg, buf);
-                return;
-            }
-        }
-        for (i = 0; spell_msgs.messages[i].message_p1; i++) {
-            if (borg_message_contains(msg, &spell_msgs.messages[i])) {
-                char *start = strstr(msg, spell_msgs.messages[i].message_p1);
-                if (start) {
-                    strnfmt(who, (start - msg), "%s", msg);
-                    strnfmt(
-                        buf, 256, "SPELL_%03d:%s", spell_msgs.index[i], who);
-                    borg_react(msg, buf);
-                    return;
-                }
-            }
-        }
-
-        /* State -- Asleep */
-        if (suffix(msg, " falls asleep!")) {
-            tmp = strlen(" falls asleep!");
-            strnfmt(who, 1 + len - tmp, "%s", msg);
-            strnfmt(buf, 256, "STATE_SLEEP:%s", who);
-            borg_react(msg, buf);
-            return;
-        }
-
-        /* State -- confused */
-        if (suffix(msg, " looks confused.")) {
-            tmp = strlen(" looks confused.");
-            strnfmt(who, 1 + len - tmp, "%s", msg);
-            strnfmt(buf, 256, "STATE_CONFUSED:%s", who);
-            borg_react(msg, buf);
-            return;
-        }
-
-        /* State -- confused */
-        if (suffix(msg, " looks more confused.")) {
-            tmp = strlen(" looks more confused.");
-            strnfmt(who, 1 + len - tmp, "%s", msg);
-            strnfmt(buf, 256, "STATE_CONFUSED:%s", who);
-            borg_react(msg, buf);
-            return;
-        }
-
-        /* State -- Not Asleep */
-        if (suffix(msg, " wakes up.")) {
-            tmp = strlen(" wakes up.");
-            strnfmt(who, 1 + len - tmp, "%s", msg);
-            strnfmt(buf, 256, "STATE_AWAKE:%s", who);
-            borg_react(msg, buf);
-            return;
-        }
-
-        /* State -- Afraid */
-        if (suffix(msg, " flees in terror!")) {
-            tmp = strlen(" flees in terror!");
-            strnfmt(who, 1 + len - tmp, "%s", msg);
-            strnfmt(buf, 256, "STATE__FEAR:%s", who);
-            borg_react(msg, buf);
-            return;
-        }
-
-        /* State -- Not Afraid */
-        if (suffix(msg, " recovers his courage.")) {
-            tmp = strlen(" recovers his courage.");
-            strnfmt(who, 1 + len - tmp, "%s", msg);
-            strnfmt(buf, 256, "STATE__BOLD:%s", who);
-            borg_react(msg, buf);
-            return;
-        }
-
-        /* State -- Not Afraid */
-        if (suffix(msg, " recovers her courage.")) {
-            tmp = strlen(" recovers her courage.");
-            strnfmt(who, 1 + len - tmp, "%s", msg);
-            strnfmt(buf, 256, "STATE__BOLD:%s", who);
-            borg_react(msg, buf);
-            return;
-        }
-
-        /* State -- Not Afraid */
-        if (suffix(msg, " recovers its courage.")) {
-            tmp = strlen(" recovers its courage.");
-            strnfmt(who, 1 + len - tmp, "%s", msg);
-            strnfmt(buf, 256, "STATE__BOLD:%s", who);
-            borg_react(msg, buf);
-            return;
-        }
-    }
-
     /* Feature XXX XXX XXX */
     if (streq(msg, "The door appears to be broken.")) {
         /* Only process open doors */
@@ -893,6 +678,8 @@ static void borg_parse_aux(char *msg, int len)
         return;
     }
 
+    /* temporary effects */
+
     /* protect from evil */
     if (prefix(msg, "You feel safe from evil!")) {
         borg.temp.prot_from_evil = true;
@@ -909,6 +696,42 @@ static void borg_parse_aux(char *msg, int len)
     }
     if (prefix(msg, "You feel yourself slow down.")) {
         borg.temp.fast = false;
+        return;
+    }
+    /* sprint */
+    if (prefix(msg, "You start sprinting.")) {
+        borg.temp.sprint = true;
+        return;
+    }
+    if (prefix(msg, "You suddenly stop sprinting.")) {
+        borg.temp.sprint = false;
+        return;
+    }
+    /* terror */
+    if (prefix(msg, "You feel the need to run away and fast!")) {
+        borg.temp.terror = true;
+        return;
+    }
+    if (prefix(msg, "The urge to run dissipates.")) {
+        borg.temp.terror = false;
+        return;
+    }
+    /* stone skin */
+    if (prefix(msg, "Your skin turns to stone.")) {
+        borg.temp.stone_skin = true;
+        return;
+    }
+    if (prefix(msg, "A fleshy shade returns to your skin.")) {
+        borg.temp.stone_skin = false;
+        return;
+    }
+    /* slow */
+    if (prefix(msg, "You feel yourself moving slower!")) {
+        borg.temp.slow = true;
+        return;
+    }
+    if (prefix(msg, "You feel yourself speed up.")) {
+        borg.temp.slow = false;
         return;
     }
     /* Bless */
@@ -1264,6 +1087,224 @@ static void borg_parse_aux(char *msg, int len)
             /* Kill em */
             borg_delete_kill(i);
         }
+
+        /* "Your <equipment> is unaffected!"
+         * Note that this check must be before the suffix_pain
+         * because suffix_pain will look for 'is unaffected!' and
+         * assume it is talking about a monster which in turn will
+         * yield to the Player Ghost being created.
+         */
+        if (prefix(msg, "Your ")) {
+            if (suffix(msg, " is unaffected!")) {
+                /* Your equipment ignored the attack.
+                 * Ignore the message
+                 */
+                return;
+            }
+        } else {
+            /* "It screams in pain." (etc) */
+            for (i = 0; suffix_pain[i]; i++) {
+                /* "It screams in pain." (etc) */
+                if (suffix(msg, suffix_pain[i])) {
+                    tmp = strlen(suffix_pain[i]);
+                    strnfmt(who, 1 + len - tmp, "%s", msg);
+                    strnfmt(buf, 256, "PAIN:%s", who);
+                    borg_react(msg, buf);
+                    return;
+                }
+            }
+
+            /* "You have killed it." (etc) */
+            for (i = 0; prefix_kill[i]; i++) {
+                /* "You have killed it." (etc) */
+                if (prefix(msg, prefix_kill[i])) {
+                    tmp = strlen(prefix_kill[i]);
+                    strnfmt(who, 1 + len - (tmp + 1), "%s", msg + tmp);
+                    strnfmt(buf, 256, "KILL:%s", who);
+                    borg_react(msg, buf);
+                    return;
+                }
+            }
+
+            /* "It dies." (etc) */
+            for (i = 0; suffix_died[i]; i++) {
+                /* "It dies." (etc) */
+                if (suffix(msg, suffix_died[i])) {
+                    tmp = strlen(suffix_died[i]);
+                    strnfmt(who, 1 + len - tmp, "%s", msg);
+                    strnfmt(buf, 256, "DIED:%s", who);
+                    borg_react(msg, buf);
+                    return;
+                }
+            }
+
+            /* "It blinks or telports." (etc) */
+            for (i = 0; suffix_blink[i]; i++) {
+                /* "It teleports." (etc) */
+                if (suffix(msg, suffix_blink[i])) {
+                    tmp = strlen(suffix_blink[i]);
+                    strnfmt(who, 1 + len - tmp, "%s", msg);
+                    strnfmt(buf, 256, "BLINK:%s", who);
+                    borg_react(msg, buf);
+                    return;
+                }
+            }
+
+            /* "It misses you." */
+            if (suffix(msg, " misses you.")) {
+                tmp = strlen(" misses you.");
+                strnfmt(who, 1 + len - tmp, "%s", msg);
+                strnfmt(buf, 256, "MISS_BY:%s", who);
+                borg_react(msg, buf);
+                return;
+            }
+
+            /* "It is repelled.." */
+            /* treat as a miss */
+            if (suffix(msg, " is repelled.")) {
+                tmp = strlen(" is repelled.");
+                strnfmt(who, 1 + len - tmp, "%s", msg);
+                strnfmt(buf, 256, "MISS_BY:%s", who);
+                borg_react(msg, buf);
+                return;
+            }
+
+            /* "It hits you." (etc) */
+            for (i = 0; suffix_hit_by.messages[i].message_p1; i++) {
+                /* "It hits you." (etc) */
+                if (borg_message_contains(msg, &suffix_hit_by.messages[i])) {
+                    char *start
+                        = strstr(msg, suffix_hit_by.messages[i].message_p1);
+                    if (start) {
+                        strnfmt(who, (start - msg), "%s", msg);
+                        strnfmt(buf, 256, "HIT_BY:%s", who);
+                        borg_react(msg, buf);
+
+                        /* If I was hit, then I am not on a glyph */
+                        if (track_glyph.num) {
+                            /* erase them all and
+                             * allow the borg to scan the screen and rebuild the
+                             * array. He won't see the one under him though.  So
+                             * a special check must be made.
+                             */
+                            /* Remove the entire array */
+                            for (i = 0; i < track_glyph.num; i++) {
+                                /* Stop if we already new about this glyph */
+                                track_glyph.x[i] = 0;
+                                track_glyph.y[i] = 0;
+                            }
+                            track_glyph.num = 0;
+
+                            /* Check for glyphs under player -- Cheat*/
+                            if (square_iswarded(cave, borg.c)) {
+                                track_glyph.x[track_glyph.num] = borg.c.x;
+                                track_glyph.y[track_glyph.num] = borg.c.y;
+                                track_glyph.num++;
+                            }
+                        }
+                        return;
+                    }
+                }
+            }
+
+            for (i = 0; spell_invis_msgs.messages[i].message_p1; i++) {
+                /* get rid of the messages that aren't for invisible spells */
+                if (!prefix(msg, "Something ") && !prefix(msg, "You "))
+                    break;
+                if (borg_message_contains(msg, &spell_invis_msgs.messages[i])) {
+                    strnfmt(buf, 256, "SPELL_%03d:%s",
+                        spell_invis_msgs.index[i], "Something");
+                    borg_react(msg, buf);
+                    return;
+                }
+            }
+            for (i = 0; spell_msgs.messages[i].message_p1; i++) {
+                if (borg_message_contains(msg, &spell_msgs.messages[i])) {
+                    char *start
+                        = strstr(msg, spell_msgs.messages[i].message_p1);
+                    if (start) {
+                        strnfmt(who, (start - msg), "%s", msg);
+                        strnfmt(buf, 256, "SPELL_%03d:%s", spell_msgs.index[i],
+                            who);
+                        borg_react(msg, buf);
+                        return;
+                    }
+                }
+            }
+
+            /* State -- Asleep */
+            if (suffix(msg, " falls asleep!")) {
+                tmp = strlen(" falls asleep!");
+                strnfmt(who, 1 + len - tmp, "%s", msg);
+                strnfmt(buf, 256, "STATE_SLEEP:%s", who);
+                borg_react(msg, buf);
+                return;
+            }
+
+            /* State -- confused */
+            if (suffix(msg, " looks confused.")) {
+                tmp = strlen(" looks confused.");
+                strnfmt(who, 1 + len - tmp, "%s", msg);
+                strnfmt(buf, 256, "STATE_CONFUSED:%s", who);
+                borg_react(msg, buf);
+                return;
+            }
+
+            /* State -- confused */
+            if (suffix(msg, " looks more confused.")) {
+                tmp = strlen(" looks more confused.");
+                strnfmt(who, 1 + len - tmp, "%s", msg);
+                strnfmt(buf, 256, "STATE_CONFUSED:%s", who);
+                borg_react(msg, buf);
+                return;
+            }
+
+            /* State -- Not Asleep */
+            if (suffix(msg, " wakes up.")) {
+                tmp = strlen(" wakes up.");
+                strnfmt(who, 1 + len - tmp, "%s", msg);
+                strnfmt(buf, 256, "STATE_AWAKE:%s", who);
+                borg_react(msg, buf);
+                return;
+            }
+
+            /* State -- Afraid */
+            if (suffix(msg, " flees in terror!")) {
+                tmp = strlen(" flees in terror!");
+                strnfmt(who, 1 + len - tmp, "%s", msg);
+                strnfmt(buf, 256, "STATE__FEAR:%s", who);
+                borg_react(msg, buf);
+                return;
+            }
+
+            /* State -- Not Afraid */
+            if (suffix(msg, " recovers his courage.")) {
+                tmp = strlen(" recovers his courage.");
+                strnfmt(who, 1 + len - tmp, "%s", msg);
+                strnfmt(buf, 256, "STATE__BOLD:%s", who);
+                borg_react(msg, buf);
+                return;
+            }
+
+            /* State -- Not Afraid */
+            if (suffix(msg, " recovers her courage.")) {
+                tmp = strlen(" recovers her courage.");
+                strnfmt(who, 1 + len - tmp, "%s", msg);
+                strnfmt(buf, 256, "STATE__BOLD:%s", who);
+                borg_react(msg, buf);
+                return;
+            }
+
+            /* State -- Not Afraid */
+            if (suffix(msg, " recovers its courage.")) {
+                tmp = strlen(" recovers its courage.");
+                strnfmt(who, 1 + len - tmp, "%s", msg);
+                strnfmt(buf, 256, "STATE__BOLD:%s", who);
+                borg_react(msg, buf);
+                return;
+            }
+        }
+
 
         /* Remove the region fear as well */
         borg_fear_region[borg.c.y / 11][borg.c.x / 11] = 0;

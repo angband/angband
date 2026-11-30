@@ -1384,10 +1384,14 @@ static void borg_notice_equipment(void)
         borg.trait[BI_SCON] = true;
 
     /* if hasting */
-    if (player->timed[TMD_FAST] || player->timed[TMD_SPRINT])
+    if (borg.temp.fast || borg.temp.sprint)
         borg.trait[BI_SPEED] += 10;
-    else if (player->timed[TMD_TERROR])
-        borg.trait[BI_SPEED] += 5;
+    if (borg.temp.terror)
+        borg.trait[BI_SPEED] += 10;
+    if (borg.temp.slow)
+        borg.trait[BI_SPEED] -= 10;
+    if (borg.temp.stone_skin)
+        borg.trait[BI_SPEED] -= 5;
 
     /* I am pretty sure the CF_flags will be caught by the
      * code above when the player flags are checked
@@ -3022,20 +3026,23 @@ void borg_notice_player(void)
     borg.trait[BI_GOLD] = player->au;
 
     /* A quick cheat to see if I missed a message about my status on some */
-    /* timed spells */
+    /* timed spells. This is common if the borg is stopped and restarted. */
     if (!borg.goal.recalling && player->word_recall)
         borg.goal.recalling = player->word_recall * 1000;
     if (borg.goal.recalling && !player->word_recall)
         borg.goal.recalling = 0;
     if (!borg.temp.prot_from_evil && player->timed[TMD_PROTEVIL])
         borg.temp.prot_from_evil = (player->timed[TMD_PROTEVIL] ? true : false);
-    if (!borg.temp.fast
-        && (player->timed[TMD_FAST] || player->timed[TMD_SPRINT]
-            || player->timed[TMD_TERROR]))
-        (borg.temp.fast = (player->timed[TMD_FAST] || player->timed[TMD_SPRINT]
-                              || player->timed[TMD_TERROR])
-                              ? true
-                              : false);
+    if (!borg.temp.fast && player->timed[TMD_FAST])
+        borg.temp.fast = true;
+    if (!borg.temp.sprint && player->timed[TMD_SPRINT])
+        borg.temp.sprint = true;
+    if (!borg.temp.terror && player->timed[TMD_TERROR])
+        borg.temp.terror = true;
+    if (!borg.temp.stone_skin && player->timed[TMD_STONESKIN])
+        borg.temp.stone_skin = true;
+    if (!borg.temp.slow && player->timed[TMD_SLOW])
+        borg.temp.slow = true;
     borg.temp.res_acid = (player->timed[TMD_OPP_ACID] ? true : false);
     borg.temp.res_elec = (player->timed[TMD_OPP_ELEC] ? true : false);
     borg.temp.res_fire = (player->timed[TMD_OPP_FIRE] ? true : false);
