@@ -249,7 +249,7 @@ static int borg_defend_aux_speed(int p1)
     int  fail_allowed = 25;
 
     /* already fast */
-    if (borg.temp.fast)
+    if (borg.temp.fast || borg.temp.sprint)
         return 0;
 
     /* Cant when screwed */
@@ -297,9 +297,9 @@ static int borg_defend_aux_speed(int p1)
         good_speed = true;
 
     /* pretend we are protected and look again */
-    borg.temp.fast = true;
+    borg.fake.fast = true;
     p2             = borg_danger(borg.c.y, borg.c.x, 1, true, false);
-    borg.temp.fast = false;
+    borg.fake.fast = false;
 
     /* if scaryguy around cast it. */
     if (borg.mon.scary) {

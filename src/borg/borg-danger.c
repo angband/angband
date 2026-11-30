@@ -2349,8 +2349,9 @@ int borg_danger_one_kill(
         fake_speed = (borg.near.unique ? 120 : 125);
 
     /* Consider the character haste and slow monster spells */
-    if (borg.temp.fast)
+    if (borg.fake.fast)
         fake_speed += 10;
+
     if (borg_slow_spell)
         monster_speed -= 10;
 
@@ -2391,7 +2392,7 @@ int borg_danger_one_kill(
      * So we make sure the monster is at least as fast as us.
      * But the monster is allowed to be faster than us.
      */
-    if (q <= 10)
+    if (q < 10)
         q = 10;
 
     /** Danger from physical attacks **/

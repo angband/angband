@@ -302,6 +302,9 @@ static void borg_cmd_step(void)
     if (borg_step < 1)
         borg_step = 1;
 
+    /* find all items currently in use */
+    borg_find_all_items();
+
     borg_notice(true);
 
     /* Message */
