@@ -172,11 +172,15 @@ static enum parser_error parse_chest_trap_expr(struct parser *p) {
 	function = effect_value_base_by_name(base);
 	expression_set_base_value(expression, function);
 
-	if (expression_add_operations_string(expression, expr) < 0)
+	if (expression_add_operations_string(expression, expr) < 0) {
+		expression_free(expression);
 		return PARSE_ERROR_BAD_EXPRESSION_STRING;
+	}
 
-	if (dice_bind_expression(effect->dice, name, expression) < 0)
+	if (dice_bind_expression(effect->dice, name, expression) < 0) {
+		expression_free(expression);
 		return PARSE_ERROR_UNBOUND_EXPRESSION;
+	}
 
 	/* The dice object makes a deep copy of the expression, so we can free it */
 	expression_free(expression);
