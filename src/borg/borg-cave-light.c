@@ -58,6 +58,22 @@ uint8_t borg_glow_y[AUTO_LIGHT_MAX];
     borg_light_x[borg_light_n] = (x);                                          \
     borg_light_n++
 
+static bool borg_uses_unlight(void)
+{
+    return borg.trait[BI_CLASS] == CLASS_NECROMANCER && borg.light_strength <= 1;
+}
+
+int borg_sight_radius(void)
+{
+    /* The engine's close check uses a strict upper bound. */
+    if (borg_uses_unlight()) {
+        return MIN(1 + borg.trait[BI_CLEVEL] / 6 - borg.light_strength,
+            z_info->max_sight);
+    }
+
+    return MAX(borg.trait[BI_LIGHT] - 1, 0);
+}
+
 /*
  * Update the set of grids "illuminated" by the player's lite.
  *
@@ -70,12 +86,7 @@ void borg_update_light(void)
 {
     int i, x, y, min_x, max_x, min_y, max_y;
 
-    /* The engine lights one grid less than the light's strength
-     * (calc_lighting: radius = light - 1); a Necromancer in unlight
-     * sees by the unlight. */
-    int light = MAX(borg.trait[BI_LIGHT] - 1, 0);
-    if (borg.trait[BI_CLASS] == CLASS_NECROMANCER && borg.trait[BI_LIGHT] <= 1)
-        light = borg.trait[BI_LIGHT];
+    int sight = borg_sight_radius();
 
     /*** Clear old grids ***/
 
@@ -92,7 +103,7 @@ void borg_update_light(void)
     borg_light_n = 0;
 
     /* Player has no lite */
-    if (borg_items[INVEN_LIGHT].iqty <= 0)
+    if (borg_items[INVEN_LIGHT].iqty <= 0 && !sight && !borg_uses_unlight())
         return;
 
     /*** Collect the new "lite" grids ***/
@@ -100,8 +111,21 @@ void borg_update_light(void)
     /* Player grid */
     borg_cave_light_hack(borg.c.y, borg.c.x);
 
+    /* Unlight applies to nearby grids in view, even without a light source. */
+    if (borg_uses_unlight()) {
+        for (i = 0; i < borg_view_n; i++) {
+            y = borg_view_y[i];
+            x = borg_view_x[i];
+            if (!(borg_grids[y][x].info & BORG_LIGHT)
+                && distance(borg.c, loc(x, y)) <= sight) {
+                borg_cave_light_hack(y, x);
+            }
+        }
+        return;
+    }
+
     /* Radius 1 -- torch radius */
-    if (light >= 1) {
+    if (sight >= 1) {
         /* Adjacent grid */
         borg_cave_light_hack(borg.c.y + 1, borg.c.x);
         borg_cave_light_hack(borg.c.y - 1, borg.c.x);
@@ -116,7 +140,7 @@ void borg_update_light(void)
     }
 
     /* Radius 2 -- lantern radius */
-    if (light >= 2 && borg.c.y + 2 < AUTO_MAX_Y
+    if (sight >= 2 && borg.c.y + 2 < AUTO_MAX_Y
         && borg.c.y - 2 > 0 && borg.c.x + 2 < AUTO_MAX_X && borg.c.x - 2 > 0) {
         /* South of the player */
         if (borg_cave_floor_bold(borg.c.y + 2, borg.c.x)) {
@@ -148,12 +172,12 @@ void borg_update_light(void)
     }
 
     /* Radius 3+ -- artifact radius */
-    if (light >= 3 && borg.c.y + 3 < AUTO_MAX_Y
+    if (sight >= 3 && borg.c.y + 3 < AUTO_MAX_Y
         && borg.c.y - 3 > 0 && borg.c.x + 3 < AUTO_MAX_X && borg.c.x - 3 > 0) {
         int d, p;
 
         /* Maximal radius */
-        p = light;
+        p = sight;
 
         /* Paranoia -- see "LITE_MAX" */
         if (p > 5)

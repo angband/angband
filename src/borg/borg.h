@@ -100,6 +100,8 @@ struct borg_struct {
 
     /* current traits, set in borg_notice */
     int *trait;
+    /* Equipment light before the Necromancer adjustment to BI_LIGHT */
+    int light_strength;
     /* items the borg is carrying or wearing */
     int *has;
     /* activations for artifacts the borg has */

@@ -49,6 +49,7 @@ extern uint8_t borg_glow_x[AUTO_LIGHT_MAX];
  * Update the "lite"
  */
 extern void borg_update_light(void);
+extern int borg_sight_radius(void);
 
 #endif
 #endif
