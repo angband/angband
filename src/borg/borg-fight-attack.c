@@ -197,7 +197,7 @@ static int borg_thrust_damage_one(int i)
     if (dam <= 0)
         dam = 1;
 
-    /* Limit damage to twice maximal hitpoints */
+    /* Limit damage to twice current damage threshold */
     if (dam > kill->power * 2 && !rf_has(r_ptr->flags, RF_UNIQUE))
         dam = kill->power * 2;
 
@@ -361,7 +361,7 @@ static int borg_attack_aux_thrust(void)
 
     /* Note */
     borg_note(format("# Facing %s at (%d,%d) who has %d Hit Points.",
-        borg_race_name(kill->r_idx), borg.goal.g.y, borg.goal.g.x, kill->power));
+        borg_race_name(kill->r_idx), borg.goal.g.y, borg.goal.g.x, kill->cur_hp));
     borg_note(
         format("# Attacking with weapon '%s'", borg_items[INVEN_WIELD].desc));
 
@@ -1106,9 +1106,7 @@ static int borg_launch_damage_one(int i, int dam, int typ, int ammo_location)
         if (!(rf_has(r_ptr->flags, RF_UNDEAD)))
             dam = 0;
         else {
-            int sp_drain = borg.trait[BI_CURSP] - borg.trait[BI_CURSP];
-            if (sp_drain < kill->power)
-                dam = kill->power - sp_drain;
+            dam = MIN(dam, kill->power);
         }
         break;
 
@@ -1146,7 +1144,7 @@ static int borg_launch_damage_one(int i, int dam, int typ, int ammo_location)
         || typ == BORG_ATTACK_AWAY_ALL_MORGOTH)
         return dam;
 
-    /* Limit damage to twice maximal hitpoints */
+    /* Limit damage to twice the amount needed to kill */
     if (dam > kill->power * 2 && !rf_has(r_ptr->flags, RF_UNIQUE))
         dam = kill->power * 2;
 
@@ -3344,7 +3342,7 @@ static int borg_attack_aux_leap_into_battle(void)
         p = borg_danger_one_kill(borg.c.y, borg.c.x, 2, ag->kill, true, true);
 
         /* Reduce "bonus" of partial kills when higher level */
-        if (d <= kill->power && borg.trait[BI_MAXCLEVEL] > 15)
+        if (d <= kill->cur_hp && borg.trait[BI_MAXCLEVEL] > 15)
             p = p / 10;
 
         /* Add the danger-bonus to the damage */
@@ -3378,7 +3376,7 @@ static int borg_attack_aux_leap_into_battle(void)
     borg_note(
         format("# Leaping at %s at (%d,%d dist %d) who has %d Hit Points.",
             borg_race_name(kill->r_idx), borg.goal.g.y, borg.goal.g.x,
-            distance(borg.c, borg.goal.g), kill->power));
+            distance(borg.c, borg.goal.g), kill->cur_hp));
     borg_note(
         format("# Attacking with weapon '%s'", borg_items[INVEN_WIELD].desc));
 

@@ -676,7 +676,7 @@ bool borg_target(struct loc t, bool require_monster)
     /* Report a little bit */
     if (ag->kill) {
         borg_note(format("# Targeting %s who has %d Hit Points (%d,%d).",
-            borg_race_name(kill->r_idx), kill->power, t.y, t.x));
+            borg_race_name(kill->r_idx), kill->cur_hp, t.y, t.x));
     } else {
         borg_note(format("# Targeting location (%d,%d)", t.y, t.x));
     }
