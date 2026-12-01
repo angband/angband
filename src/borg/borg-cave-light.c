@@ -70,8 +70,12 @@ void borg_update_light(void)
 {
     int i, x, y, min_x, max_x, min_y, max_y;
 
-    int sight = borg.sight;
-    bool unlight = borg.trait[BI_CLASS] == CLASS_NECROMANCER && borg.trait[BI_LIGHT] <= 1;
+    /* The engine lights one grid less than the light's strength
+     * (calc_lighting: radius = light - 1); a Necromancer in unlight
+     * sees by the unlight. */
+    int sight = MAX(borg.trait[BI_LIGHT] - 1, 0);
+    if (borg.trait[BI_CLASS] == CLASS_NECROMANCER && borg.trait[BI_LIGHT] <= 1)
+        sight = borg.trait[BI_LIGHT];
 
     /*** Clear old grids ***/
 
@@ -88,26 +92,13 @@ void borg_update_light(void)
     borg_light_n = 0;
 
     /* Player has no lite */
-    if (borg_items[INVEN_LIGHT].iqty <= 0 && !unlight)
+    if (borg_items[INVEN_LIGHT].iqty <= 0)
         return;
 
     /*** Collect the new "lite" grids ***/
 
     /* Player grid */
     borg_cave_light_hack(borg.c.y, borg.c.x);
-
-    /* Unlight applies to nearby grids in view, even without a light source. */
-    if (unlight) {
-        for (i = 0; i < borg_view_n; i++) {
-            y = borg_view_y[i];
-            x = borg_view_x[i];
-            if (!(borg_grids[y][x].info & BORG_LIGHT)
-                && distance(borg.c, loc(x, y)) <= sight) {
-                borg_cave_light_hack(y, x);
-            }
-        }
-        return;
-    }
 
     /* Radius 1 -- torch radius */
     if (sight >= 1) {
