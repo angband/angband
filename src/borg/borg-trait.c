@@ -41,6 +41,7 @@
 #include "borg-trait-swap.h"
 #include "borg.h"
 #include "borg-home-notice.h"
+#include "borg-update.h"
 
 /* MAJOR HACK copied in because it is static in the main code */
 /* I would just make them not static but trying not to change base code */
@@ -1222,6 +1223,16 @@ static bool cursed_nonartifact(borg_item *item)
     return item->cursed;
 }
 
+/* Inclusive radius of the engine's strict distance check in update_view_one(). */
+static int borg_sight_radius(void)
+{
+    if (borg.trait[BI_CLASS] == CLASS_NECROMANCER && borg.trait[BI_LIGHT] <= 1) {
+        return MIN(1 + borg.trait[BI_CLEVEL] / 6 - borg.trait[BI_LIGHT],
+            z_info->max_sight);
+    }
+    return MAX(borg.trait[BI_LIGHT] - 1, 0);
+}
+
 /*
  * Helper function -- notice the player equipment
  */
@@ -1773,6 +1784,12 @@ static void borg_notice_equipment(void)
         borg.trait[BI_TOHIT] += item->to_h;
         borg.trait[BI_TODAM] += item->to_d;
     }
+
+    /* Compute sight while BI_LIGHT still holds the equipment total. */
+    int sight = borg_sight_radius();
+    if (sight != borg.sight)
+        borg_do_update_lite = true;
+    borg.sight = sight;
 
     /* if the player has unlight count them as having light if they have none */
     if ((borg.trait[BI_CLASS] == CLASS_NECROMANCER)
