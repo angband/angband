@@ -551,8 +551,8 @@ static bool borg_flow_dark_2(int b_stair)
     if (!borg.trait[BI_CDEPTH])
         return false;
 
-    /* First grid beyond the player's sight */
-    r = borg_sight_radius() + 1;
+    /* Maximal radius */
+    r = borg.trait[BI_LIGHT] + 1;
 
     /* Reset */
     borg_temp_n = 0;

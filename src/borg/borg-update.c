@@ -1538,7 +1538,6 @@ static int intcomp(const void *a, const void *b)
  */
 void borg_update(void)
 {
-    static int old_sight = -1;
     int          i, ii, k, x, y, max_x, max_y, dx, dy;
     unsigned int u_i;
 
@@ -2548,11 +2547,10 @@ void borg_update(void)
         borg_do_update_view = false;
     }
 
-    /* Update light when sight changes, even if the player did not move. */
-    int sight = borg_sight_radius();
-    if (borg_do_update_lite || sight != old_sight) {
+    /* Update the lite */
+    if (borg_do_update_lite) {
+        /* Update the lite */
         borg_update_light();
-        old_sight = sight;
 
         /* Take note */
         borg_do_update_lite = false;
