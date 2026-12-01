@@ -58,6 +58,12 @@ uint8_t borg_glow_y[AUTO_LIGHT_MAX];
     borg_light_x[borg_light_n] = (x);                                          \
     borg_light_n++
 
+static bool borg_uses_unlight(void)
+{
+    return borg.trait[BI_CLASS] == CLASS_NECROMANCER
+        && borg.trait[BI_LIGHT] <= 1;
+}
+
 /*
  * Update the set of grids "illuminated" by the player's lite.
  *
@@ -69,6 +75,13 @@ uint8_t borg_glow_y[AUTO_LIGHT_MAX];
 void borg_update_light(void)
 {
     int i, x, y, min_x, max_x, min_y, max_y;
+
+    /* The engine lights one grid less than the light's strength
+     * (calc_lighting: radius = light - 1); a Necromancer in unlight
+     * sees by the unlight. */
+    int sight = MAX(borg.trait[BI_LIGHT] - 1, 0);
+    if (borg_uses_unlight())
+        sight = borg.trait[BI_LIGHT];
 
     /*** Clear old grids ***/
 
@@ -94,7 +107,7 @@ void borg_update_light(void)
     borg_cave_light_hack(borg.c.y, borg.c.x);
 
     /* Radius 1 -- torch radius */
-    if (borg.trait[BI_LIGHT] >= 1) {
+    if (sight >= 1) {
         /* Adjacent grid */
         borg_cave_light_hack(borg.c.y + 1, borg.c.x);
         borg_cave_light_hack(borg.c.y - 1, borg.c.x);
@@ -109,7 +122,7 @@ void borg_update_light(void)
     }
 
     /* Radius 2 -- lantern radius */
-    if (borg.trait[BI_LIGHT] >= 2 && borg.c.y + 2 < AUTO_MAX_Y
+    if (sight >= 2 && borg.c.y + 2 < AUTO_MAX_Y
         && borg.c.y - 2 > 0 && borg.c.x + 2 < AUTO_MAX_X && borg.c.x - 2 > 0) {
         /* South of the player */
         if (borg_cave_floor_bold(borg.c.y + 2, borg.c.x)) {
@@ -141,12 +154,12 @@ void borg_update_light(void)
     }
 
     /* Radius 3+ -- artifact radius */
-    if (borg.trait[BI_LIGHT] >= 3 && borg.c.y + 3 < AUTO_MAX_Y
+    if (sight >= 3 && borg.c.y + 3 < AUTO_MAX_Y
         && borg.c.y - 3 > 0 && borg.c.x + 3 < AUTO_MAX_X && borg.c.x - 3 > 0) {
         int d, p;
 
         /* Maximal radius */
-        p = borg.trait[BI_LIGHT];
+        p = sight;
 
         /* Paranoia -- see "LITE_MAX" */
         if (p > 5)
