@@ -58,6 +58,12 @@ uint8_t borg_glow_y[AUTO_LIGHT_MAX];
     borg_light_x[borg_light_n] = (x);                                          \
     borg_light_n++
 
+static bool borg_uses_unlight(void)
+{
+    return borg.trait[BI_CLASS] == CLASS_NECROMANCER
+        && borg.trait[BI_LIGHT] <= 1;
+}
+
 /*
  * Update the set of grids "illuminated" by the player's lite.
  *
@@ -74,7 +80,7 @@ void borg_update_light(void)
      * (calc_lighting: radius = light - 1); a Necromancer in unlight
      * sees by the unlight. */
     int sight = MAX(borg.trait[BI_LIGHT] - 1, 0);
-    if (borg.trait[BI_CLASS] == CLASS_NECROMANCER && borg.trait[BI_LIGHT] <= 1)
+    if (borg_uses_unlight())
         sight = borg.trait[BI_LIGHT];
 
     /*** Clear old grids ***/
