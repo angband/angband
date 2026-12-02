@@ -155,7 +155,8 @@ static void borg_update_kill_new(int i)
      */
     /* Compute estimated HP based on number of * in monster health bar */
     pct          = borg_estimate_percentage_of_hp(m_ptr);
-    kill->power  = (m_ptr->maxhp * pct) / 100;
+    kill->cur_hp  = (m_ptr->maxhp * pct) / 100;
+    kill->power  = kill->cur_hp + 1;
     kill->injury = 100 - pct;
 
     /* Extract the Level*/
@@ -282,7 +283,8 @@ static void borg_update_kill_old(int i)
 
     /* Compute estimated HP based on number of * in monster health bar */
     pct          = borg_estimate_percentage_of_hp(m_ptr);
-    kill->power  = (m_ptr->maxhp * pct) / 100;
+    kill->cur_hp = (m_ptr->maxhp * pct) / 100;
+    kill->power  = kill->cur_hp + 1;
     kill->injury = 100 - pct;
 
     /* Is it sleeping */
@@ -785,7 +787,7 @@ static int borg_new_kill(unsigned int r_idx, int y, int x)
     /* Note (r_info[kill->r_idx].name)*/
     borg_note(format(
         "# Creating a monster '%s' at (%d,%d), HP: %d, Index: %d",
-        borg_race_name(kill->r_idx), kill->pos.y, kill->pos.x, kill->power,
+        borg_race_name(kill->r_idx), kill->pos.y, kill->pos.x, kill->cur_hp,
         kill->r_idx));
 
     /* Recalculate danger */
@@ -2951,7 +2953,7 @@ bool borg_shoot_scoot_safe(int emergency, int turns, int b_p)
         if ((ag->kill && kill->awake) && !(rf_has(r_ptr->flags, RF_NEVER_MOVE))
             && !(rf_has(r_ptr->flags, RF_PASS_WALL))
             && !(rf_has(r_ptr->flags, RF_KILL_WALL))
-            && (kill->power >= borg.trait[BI_CLEVEL])) {
+            && (kill->cur_hp >= borg.trait[BI_CLEVEL])) {
             /* Spell casters shoot at everything */
             if (borg_spell_okay(MAGIC_MISSILE)) {
                 adjacent_monster = true;
