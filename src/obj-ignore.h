@@ -21,8 +21,8 @@
 
 struct player;
 
-/*
- * Used for mapping the values below to names.
+/**
+ * Used to map an ignore_type_t value to a name.
  */
 typedef struct
 {
@@ -30,7 +30,7 @@ typedef struct
 	const char *name;
 } quality_name_struct;
 
-/*
+/**
  * List of kinds of item, for pseudo-id and ego ignore.
  */
 typedef enum
@@ -49,7 +49,7 @@ typedef enum
 #define itype_on(f, flag)         	flag_on_dbg(f, ITYPE_SIZE, flag, #f, #flag)
 #define itype_wipe(f)             	flag_wipe(f, ITYPE_SIZE)
 
-/*
+/**
  * The different kinds of quality ignore
  */
 enum
@@ -73,10 +73,15 @@ struct ego_desc {
 	const char *short_name;
 };
 
-/*
- * Ignore flags
+/**
+ * Bit flag for struct object_kind's ignore field; ignore instance of the kind
+ * if aware of the kind
  */
-#define IGNORE_IF_AWARE	0x01
+#define IGNORE_IF_AWARE		0x01
+/**
+ * Bit flag for struct object_kind's ignore field; ignore instance of the kind
+ * if unaware of the kind
+ */
 #define IGNORE_IF_UNAWARE	0x02
 
 
