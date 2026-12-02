@@ -374,6 +374,13 @@ void equip_cmp_display(void)
 }
 
 
+void cleanup_ui_equip_cmp(void)
+{
+	cleanup_summary(the_summary);
+	the_summary = NULL;
+}
+
+
 static void display_equip_cmp_help(void)
 {
 	int irow, wid, hgt;
@@ -2857,23 +2864,3 @@ static int display_page(struct equippable_summary *s, const struct player *p,
 
 	return 0;
 }
-
-
-static void init_ui_equip_cmp(void)
-{
-	/* There's nothing to do; initialize lazily. */
-}
-
-
-static void cleanup_ui_equip_cmp(void)
-{
-	cleanup_summary(the_summary);
-	the_summary = NULL;
-}
-
-
-struct init_module ui_equip_cmp_module = {
-	.name = "ui-equip-cmp",
-	.init = init_ui_equip_cmp,
-	.cleanup = cleanup_ui_equip_cmp
-};

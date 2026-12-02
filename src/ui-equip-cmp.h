@@ -7,5 +7,6 @@
 #define UI_EQUIP_CMP_H
 
 void equip_cmp_display(void);
+void cleanup_ui_equip_cmp(void);
 
 #endif /* !UI_EQUIP_CMP_H */
