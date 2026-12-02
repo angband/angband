@@ -197,7 +197,7 @@ static int borg_thrust_damage_one(int i)
     if (dam <= 0)
         dam = 1;
 
-    /* Limit damage to twice current damage threshold */
+    /* Limit damage to twice amount needed to kill the monster */
     if (dam > kill->power * 2 && !rf_has(r_ptr->flags, RF_UNIQUE))
         dam = kill->power * 2;
 
