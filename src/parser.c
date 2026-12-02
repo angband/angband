@@ -334,6 +334,10 @@ enum parser_error parser_parse(struct parser *p, const char *line) {
 			size_t nc = text_mbstowcs(&v->u.cval, tok, 1);
 
 			if (nc == (size_t)-1 || nc == 0) {
+				mem_free(v);
+				mem_free(cline);
+				my_strcpy(p->errmsg, s->name, sizeof(p->errmsg));
+
 				p->error = PARSE_ERROR_NOT_UTF8;
 				return PARSE_ERROR_NOT_UTF8;
 			}
