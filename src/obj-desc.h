@@ -23,26 +23,26 @@
  * Modes for object_desc().
  */
 enum {
-	ODESC_BASE   = 0x00,   /*!< Only describe the base name */
-	ODESC_COMBAT = 0x01,   /*!< Also show combat bonuses */
-	ODESC_EXTRA  = 0x02,   /*!< Show charges/inscriptions/pvals */
+	ODESC_BASE   = 0x00,		/**< Only describe the base name */
+	ODESC_COMBAT = 0x01,		/**< Also show combat bonuses */
+	ODESC_EXTRA  = 0x02,		/**< Show charges/inscriptions/pvals */
 
 	ODESC_FULL   = ODESC_COMBAT | ODESC_EXTRA,
-	                       /*!< Show entire description */
+					/**< Show entire description */
 
-	ODESC_STORE  = 0x04,   /*!< This is an in-store description */
-	ODESC_PLURAL = 0x08,   /*!< Always pluralise */
-	ODESC_SINGULAR    = 0x10,    /*!< Always singular */
-	ODESC_SPOIL  = 0x20,    /*!< Display regardless of player knowledge */
-	ODESC_PREFIX = 0x40,   /* */
-
-	ODESC_CAPITAL = 0x80,	/*!< Capitalise object name */
-	ODESC_TERSE = 0x100,  	/*!< Make terse names */
-	ODESC_NOEGO = 0x200,  	/*!< Don't show ego names */
-	ODESC_ALTNUM = 0x400	/*!< Use the high 16 bits of mode rather
-					than obj->number as the number
-					of objects; not fully compatible
-					with ODESC_EXTRA */
+	ODESC_STORE  =   0x04,		/**< This is an in-store description */
+	ODESC_PLURAL =   0x08,		/**< Always pluralise */
+	ODESC_SINGULAR = 0x10,		/**< Always singular */
+	ODESC_SPOIL  =   0x20,		/**< Display regardless of player knowledge */
+	ODESC_PREFIX =   0x40,		/**< Include prefix (number, "no more",
+						"the", "a", or "an" */
+	ODESC_CAPITAL =  0x80,		/**< Capitalise object name */
+	ODESC_TERSE =    0x100,		/**< Make terse names */
+	ODESC_NOEGO =    0x200,		/**< Don't show ego names */
+	ODESC_ALTNUM =   0x400		/**< Use the high 16 bits of mode rather
+						than obj->number as the number
+						of objects; not fully compatible
+						with ODESC_EXTRA */
 };
 
 

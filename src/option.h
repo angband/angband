@@ -49,16 +49,14 @@ enum
 
 #define OPT(p, opt_name)	p->opts.opt[OPT_##opt_name]
 
-/**
- * Information for "do_cmd_options()".
- */
+/** The number of categories (pages) of options to present to the player */
 #define OPT_PAGE_MAX				OP_SCORE
 
 /**
- * The option data structures
+ * Holds the settings for all the player's options
  */
 struct player_options {
-	bool opt[OPT_MAX];		/**< Options */
+	bool opt[OPT_MAX];		/**< On/off options */
 
 	uint8_t hitpoint_warn;		/**< Hitpoint warning (0 to 9) */
 	uint8_t lazymove_delay;		/**< Delay in cs before moving to allow another key */
@@ -70,7 +68,7 @@ struct player_options {
 extern int *option_page[OPT_PAGE_MAX];
 
 #ifdef ALLOW_BORG
-/* Screensaver variables for the borg.  apw */
+/** Screensaver variable for the borg.  apw */
 extern bool screensaver;
 #endif /* ALLOW_BORG */
 
