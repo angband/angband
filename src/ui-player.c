@@ -1311,20 +1311,7 @@ void do_cmd_change_name(void)
 }
 
 
-static void init_ui_player(void)
-{
-	/* Nothing to do; lazy initialization. */
-}
-
-
-static void cleanup_ui_player(void)
+void cleanup_ui_player(void)
 {
 	release_char_sheet_config();
 }
-
-
-struct init_module ui_player_module = {
-	.name = "ui-player",
-	.init = init_ui_player,
-	.cleanup = cleanup_ui_player
-};

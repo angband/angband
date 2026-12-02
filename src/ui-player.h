@@ -13,4 +13,6 @@ void write_character_dump(ang_file *fff);
 bool dump_save(const char *path);
 void do_cmd_change_name(void);
 
+void cleanup_ui_player(void);
+
 #endif /* !UI_PLAYER_H */
