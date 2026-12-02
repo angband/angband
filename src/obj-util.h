@@ -19,10 +19,10 @@
 #ifndef OBJECT_UTIL_H
 #define OBJECT_UTIL_H
 
-/* Maximum number of scroll titles generated */
+/** Maximum number of scroll titles generated */
 #define MAX_TITLES	 50
 
-/* An item's pval (for charges, amount of gold, etc) is limited to int16_t */
+/** An item's pval (for charges, amount of gold, etc) is limited to int16_t */
 #define MAX_PVAL  32767
 
 struct player;

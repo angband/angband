@@ -27,13 +27,13 @@
  */
 typedef enum
 {
-	OSTACK_NONE    = 0x00, /* No options (this does NOT mean no stacking) */
-	OSTACK_STORE   = 0x01, /* Store stacking */
-	OSTACK_PACK    = 0x02, /* Inventory and home */
-	OSTACK_LIST    = 0x04, /* Object list */
-	OSTACK_MONSTER = 0x08, /* Monster carrying objects */
-	OSTACK_FLOOR   = 0x10, /* Floor stacking */
-	OSTACK_QUIVER  = 0x20  /* Quiver */
+	OSTACK_NONE    = 0x00, /**< No options (this does NOT mean no stacking) */
+	OSTACK_STORE   = 0x01, /**< Store stacking */
+	OSTACK_PACK    = 0x02, /**< Inventory and home */
+	OSTACK_LIST    = 0x04, /**< Object list */
+	OSTACK_MONSTER = 0x08, /**< Monster carrying objects */
+	OSTACK_FLOOR   = 0x10, /**< Floor stacking */
+	OSTACK_QUIVER  = 0x20  /**< Quiver */
 } object_stack_t;
 
 /**
@@ -41,11 +41,11 @@ typedef enum
  */
 typedef enum
 {
-	OFLOOR_NONE    = 0x00, /* No options */
-	OFLOOR_TEST    = 0x01, /* Verify item tester */
-	OFLOOR_SENSE   = 0x02, /* Sensed or known items only */
-	OFLOOR_TOP     = 0x04, /* Only the top item */
-	OFLOOR_VISIBLE = 0x08, /* Visible items only */
+	OFLOOR_NONE    = 0x00, /**< No options */
+	OFLOOR_TEST    = 0x01, /**< Verify item tester */
+	OFLOOR_SENSE   = 0x02, /**< Sensed or known items only */
+	OFLOOR_TOP     = 0x04, /**< Only the top item */
+	OFLOOR_VISIBLE = 0x08, /**< Visible items only */
 } object_floor_t;
 
 struct object *object_new(void);
