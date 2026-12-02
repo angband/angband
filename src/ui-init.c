@@ -28,6 +28,7 @@
 #include "game-event.h"
 #include "init.h"
 #include "ui-display.h"
+#include "ui-equip-cmp.h"
 #include "ui-game.h"
 #include "ui-init.h"
 #include "ui-input.h"
@@ -35,6 +36,7 @@
 #include "ui-knowledge.h"
 #include "ui-options.h"
 #include "ui-output.h"
+#include "ui-player.h"
 #include "ui-prefs.h"
 #include "ui-term.h"
 
@@ -121,4 +123,11 @@ void textui_cleanup(void)
 	keymap_free();
 	textui_prefs_free();
 	textui_knowledge_cleanup();
+
+	/*
+	 * Clean up data associated with the equippable comparison and
+	 * character sheet
+	 */
+	cleanup_ui_equip_cmp();
+	cleanup_ui_player();
 }
