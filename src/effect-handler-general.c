@@ -1766,10 +1766,30 @@ bool effect_handler_DETECT_OBJECTS(effect_handler_context_t *context)
 
 /**
  * Detect monsters which satisfy the given predicate around the player.
- * The height to detect above and below the player is y_dist,
- * the width either side of the player x_dist.
+ *
+ * \param p points to the player performing the detection.
+ * \param y_dist is the height to dectect above and below the player.
+ * \param x_dist is the width to detect to the right and left of the player.
+ * \param pred is the predicate function that must return true for the
+ * monster to be detected.
+ * \param learn_func will, if not NULL, be called when a monster is detected
+ * or a monster is not detected but is otherwise known to be present by the
+ * player.  learn_func is passed a pointer to a monster's lore record, the
+ * pointer to the player performing the detection, and a pointer to a monster's
+ * race record.  Normally, learn_func would learn about two or more race flags
+ * for the monster's lore.  If you only need to learn about one flag, using a
+ * value for learn_flag that is different than RF_NONE is likely more
+ * convenient.
+ * \param learn_flag will, if not RF_NONE, cause the monster race flag equal
+ * to learn_flag to be learned when a monster is detected or a monster is not
+ * detected but is otherwise known to be present by the player.
+ * \return true if any monster was detected in the area of effect.  Otherwise,
+ * return false.
  */
-static bool detect_monsters(int y_dist, int x_dist, monster_predicate pred)
+static bool detect_monsters(struct player *p, int y_dist, int x_dist,
+		monster_predicate pred, void (*learn_func)(
+		struct monster_lore*, struct player*,
+		const struct monster_race*), int learn_flag)
 {
 	int i, x, y;
 	int x1, x2, y1, y2;
@@ -1777,10 +1797,10 @@ static bool detect_monsters(int y_dist, int x_dist, monster_predicate pred)
 	bool monsters = false;
 
 	/* Set the detection area */
-	y1 = player->grid.y - y_dist;
-	y2 = player->grid.y + y_dist;
-	x1 = player->grid.x - x_dist;
-	x2 = player->grid.x + x_dist;
+	y1 = p->grid.y - y_dist;
+	y2 = p->grid.y + y_dist;
+	x1 = p->grid.x - x_dist;
+	x2 = p->grid.x + x_dist;
 
 	if (y1 < 0) y1 = 0;
 	if (x1 < 0) x1 = 0;
@@ -1790,6 +1810,7 @@ static bool detect_monsters(int y_dist, int x_dist, monster_predicate pred)
 	/* Scan monsters */
 	for (i = 1; i < cave_monster_max(cave); i++) {
 		struct monster *mon = cave_monster(cave, i);
+		struct monster_lore *lore;
 
 		/* Skip dead monsters */
 		if (!mon->race) continue;
@@ -1801,28 +1822,67 @@ static bool detect_monsters(int y_dist, int x_dist, monster_predicate pred)
 		/* Only detect nearby monsters */
 		if (x < x1 || y < y1 || x > x2 || y > y2) continue;
 
-		/* Detect all appropriate, obvious monsters */
-		if (pred(mon) && !monster_is_camouflaged(mon)) {
-			/* Detect the monster */
-			mflag_on(mon->mflag, MFLAG_MARK);
-			mflag_on(mon->mflag, MFLAG_SHOW);
+		lore = get_lore(mon->race);
+		if (pred(mon)) {
+			/* Detect all appropriate, obvious monsters */
+			if (!monster_is_camouflaged(mon)) {
+				/* Detect the monster */
+				mflag_on(mon->mflag, MFLAG_MARK);
+				mflag_on(mon->mflag, MFLAG_SHOW);
 
-			/* Note invisible monsters */
-			if (monster_is_invisible(mon)) {
-				lore_learn_flag(get_lore(mon->race), player,
-					mon->race, RF_INVISIBLE);
+				/* Note invisible monsters */
+				if (monster_is_invisible(mon)) {
+					lore_learn_flag(lore, p, mon->race,
+						RF_INVISIBLE);
+				}
+				/*
+				 * Learn about other attributes specified by
+				 * the caller.
+				 */
+				if (learn_func) {
+					(*learn_func)(lore, p, mon->race);
+				}
+				if (learn_flag != RF_NONE) {
+					lore_learn_flag(lore, p, mon->race,
+						learn_flag);
+				}
+
+				/* Update the monster */
+				update_mon(mon, cave, false);
+
+				/* At least one monster was detected */
+				monsters = true;
 			}
-
-			/* Update the monster */
-			update_mon(mon, cave, false);
-
-			/* Detect */
-			monsters = true;
+		} else if (monster_is_visible(mon)) {
+			/*
+			 * The monster is known to the player by other means
+			 * but was not detected.  The player can learn about
+			 * whatever attributes the monster has or does not have
+			 * that cause the predicate function to fail.
+			 */
+			if (learn_func) {
+				(*learn_func)(lore, p, mon->race);
+			}
+			if (learn_flag != RF_NONE) {
+				lore_learn_flag(lore, p, mon->race, learn_flag);
+			}
 		}
 	}
 
 	return monsters;
 }
+
+
+/**
+ * Helper for effect_handler_DETECT_LIVING_MONSTERS():  learn about the
+ * race flags implied by monster_is_living().
+ */
+static void learn_is_living(struct monster_lore *lore, struct player *p,
+		const struct monster_race *race)
+{
+	lore_learn_flags(lore, p, race, RF_UNDEAD, RF_NONLIVING, RF_MAX);
+}
+
 
 /**
  * Detect living monsters around the player.  The height to detect above and
@@ -1831,7 +1891,8 @@ static bool detect_monsters(int y_dist, int x_dist, monster_predicate pred)
  */
 bool effect_handler_DETECT_LIVING_MONSTERS(effect_handler_context_t *context)
 {
-	bool monsters = detect_monsters(context->y, context->x, monster_is_living);
+	bool monsters = detect_monsters(player, context->y, context->x,
+		monster_is_living, learn_is_living, RF_NONE);
 
 	if (monsters)
 		msg("You sense life!");
@@ -1852,8 +1913,8 @@ bool effect_handler_DETECT_LIVING_MONSTERS(effect_handler_context_t *context)
  */
 bool effect_handler_DETECT_VISIBLE_MONSTERS(effect_handler_context_t *context)
 {
-	bool monsters = detect_monsters(context->y, context->x,
-									monster_is_not_invisible);
+	bool monsters = detect_monsters(player, context->y, context->x,
+		monster_is_not_invisible, NULL, RF_NONE);
 
 	if (monsters)
 		msg("You sense the presence of monsters!");
@@ -1872,8 +1933,8 @@ bool effect_handler_DETECT_VISIBLE_MONSTERS(effect_handler_context_t *context)
  */
 bool effect_handler_DETECT_INVISIBLE_MONSTERS(effect_handler_context_t *context)
 {
-	bool monsters = detect_monsters(context->y, context->x,
-									monster_is_invisible);
+	bool monsters = detect_monsters(player, context->y, context->x,
+		monster_is_invisible, NULL, RF_NONE);
 
 	if (monsters)
 		msg("You sense the presence of invisible creatures!");
@@ -1891,7 +1952,8 @@ bool effect_handler_DETECT_INVISIBLE_MONSTERS(effect_handler_context_t *context)
  */
 bool effect_handler_DETECT_FEARFUL_MONSTERS(effect_handler_context_t *context)
 {
-	bool monsters = detect_monsters(context->y, context->x, monster_is_fearful);
+	bool monsters = detect_monsters(player, context->y, context->x,
+		monster_is_fearful, NULL, RF_NO_FEAR);
 
 	if (monsters)
 		msg("These monsters could provide good sport.");
@@ -1909,7 +1971,8 @@ bool effect_handler_DETECT_FEARFUL_MONSTERS(effect_handler_context_t *context)
  */
 bool effect_handler_DETECT_EVIL(effect_handler_context_t *context)
 {
-	bool monsters = detect_monsters(context->y, context->x, monster_is_evil);
+	bool monsters = detect_monsters(player, context->y, context->x,
+		monster_is_evil, NULL, RF_EVIL);
 
 	if (monsters)
 		msg("You sense the presence of evil creatures!");
@@ -1927,7 +1990,8 @@ bool effect_handler_DETECT_EVIL(effect_handler_context_t *context)
  */
 bool effect_handler_DETECT_SOUL(effect_handler_context_t *context)
 {
-	bool monsters = detect_monsters(context->y, context->x, monster_has_spirit);
+	bool monsters = detect_monsters(player, context->y, context->x,
+		monster_has_spirit, NULL, RF_SPIRIT);
 
 	if (monsters)
 		msg("You sense the presence of spirits!");
