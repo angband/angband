@@ -1862,30 +1862,52 @@ errr Term_fresh(void)
 		         * position will be redrawn along with any other
 			 * changes.
 			 */
-			int mty = MAX(old->cy,
+			int uty = MAX(old->cy,
 				MIN(old->cy + old->cny - 1, h - 1));
-			int mtx = MAX(old->cx,
+			int utx = MAX(old->cx,
 				MIN(old->cx + old->cnx - 1, w - 1));
 			int ty;
 
-			for (ty = old->cy; ty <= mty; ++ty) {
+			if (Term->dblh_hook && old->cny == tile_height
+					&& old->cy < h - tile_height) {
+				/*
+				 * If the new contents at the next row from
+				 * where the cursor was is a double height
+				 * tile, fake a change there as well so the
+				 * top of that double height tile will be
+				 * rendered into where the cursor was.
+				 */
+				int newfg_dbl = (Term->dblh_hook)(
+					scr->a[old->cy + tile_height][old->cx],
+					scr->c[old->cy + tile_height][old->cx]);
+				int newbg_dbl = (Term->dblh_hook)(
+					scr->ta[old->cy + tile_height][old->cx],
+					scr->tc[old->cy + tile_height][old->cx]);
+
+				if (newfg_dbl || newbg_dbl) {
+					uty = MIN(uty + 2 * tile_height - 1,
+						h - 1);
+				}
+			}
+
+			for (ty = old->cy; ty <= uty; ++ty) {
 				int tx;
 
-				for (tx = old->cx; tx <= mtx; ++tx) {
+				for (tx = old->cx; tx <= utx; ++tx) {
 					old->c[ty][tx] = ~scr->c[ty][tx];
 				}
 				if (Term->x1[ty] > old->cx) {
 					Term->x1[ty] = old->cx;
 				}
-				if (Term->x2[ty] < mtx) {
-					Term->x2[ty] = mtx;
+				if (Term->x2[ty] < utx) {
+					Term->x2[ty] = utx;
 				}
 			}
 			if (y1 > old->cy) {
-			    y1 = old->cy;
+				y1 = old->cy;
 			}
-			if (y2 < mty) {
-			    y2 = mty;
+			if (y2 < uty) {
+				y2 = uty;
 			}
 		}
 	} else {

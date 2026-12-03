@@ -4592,7 +4592,31 @@ static errr Term_curs_cocoa(int x, int y)
      * inefficiency seems unavoidable.
      */
     [angbandContext.changes markChangedAtColumn:x row:y];
+    /*
+     * If what is under the cursor is the upper half of a double-height tile,
+     * mark the grid on the next row changed as well to trigger redrawing of
+     * that upper half.
+     */
+    if (use_graphics && current_graphics_mode->overdrawRow
+            && x >= angbandContext.firstTileCol
+            && y >= angbandContext.firstTileRow
+            && y + 1 < angbandContext.rows) {
+        const struct TerminalCell *pcell =
+            [angbandContext.contents getCellAtColumn:x row:y + 1];
 
+        if (pcell->form == TERM_CELL_TILE) {
+            int dbl_height_bck = pcell->v.ti.bckRow
+                >= current_graphics_mode->overdrawRow && pcell->v.ti.bckRow
+                <= current_graphics_mode->overdrawMax;
+            int dbl_height_fgd = pcell->v.ti.fgdRow
+                >= current_graphics_mode->overdrawRow && pcell->v.ti.fgdRow
+                <= current_graphics_mode->overdrawMax;
+
+            if (dbl_height_bck || dbl_height_fgd) {
+                [angbandContext.changes markChangedAtColumn:x row:y + 1];
+            }
+        }
+    }
     /* Success */
     return 0;
 }
@@ -4608,7 +4632,37 @@ static errr Term_bigcurs_cocoa(int x, int y)
 
     [angbandContext.contents setCursorAtColumn:x row:y width:w height:h];
     [angbandContext.changes markChangedBlockAtColumn:x row:y width:w height:h];
+    /*
+     * If what is under the cursor is the upper half of a double-height tile,
+     * mark the grids for the same element on the next row changed as well to
+     * trigger redrawing of that upper half.
+     */
+    if (use_graphics && current_graphics_mode->overdrawRow
+            && x >= angbandContext.firstTileCol
+            && y >= angbandContext.firstTileRow
+            && y + tile_height < angbandContext.rows) {
+        const struct TerminalCell *pcell =
+            [angbandContext.contents getCellAtColumn:x row:y + tile_height];
 
+        if (pcell->form == TERM_CELL_TILE) {
+            int dbl_height_bck = pcell->v.ti.bckRow
+                >= current_graphics_mode->overdrawRow && pcell->v.ti.bckRow
+                <= current_graphics_mode->overdrawMax;
+            int dbl_height_fgd = pcell->v.ti.fgdRow
+                >= current_graphics_mode->overdrawRow && pcell->v.ti.fgdRow
+                <= current_graphics_mode->overdrawMax;
+
+            if (dbl_height_bck || dbl_height_fgd) {
+                /*
+                 * In the big tile case, only need to redraw a portion (the
+                 * upper left corner is convenient) to get a full redraw of
+                 * the upper half.
+                 */
+                [angbandContext.changes markChangedAtColumn:x
+                    row:y + tile_height];
+            }
+        }
+    }
     /* Success */
     return 0;
 }
