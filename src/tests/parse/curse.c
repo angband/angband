@@ -372,6 +372,33 @@ static int test_time0(void *state) {
 	eq(c->obj->time.dice, 10);
 	eq(c->obj->time.sides, 8);
 	eq(c->obj->time.m_bonus, 0);
+	r = parser_parse(p, "time:0");
+	eq(c->obj->time.base, 0);
+	eq(c->obj->time.dice, 0);
+	eq(c->obj->time.sides, 0);
+	eq(c->obj->time.m_bonus, 0);
+	r = parser_parse(p, "time:65533+1d2");
+	eq(c->obj->time.base, 65533);
+	eq(c->obj->time.dice, 1);
+	eq(c->obj->time.sides, 2);
+	ok;
+}
+
+static int test_time_bad0(void *state) {
+	/*
+	 * Timeouts which can be less than zero or greater than 65535 trigger
+	 * errors.
+	 */
+	struct parser *p = (struct parser*) state;
+	enum parser_error r = parser_parse(p, "time:-5");
+
+	eq(r, PARSE_ERROR_OUT_OF_BOUNDS);
+	r = parser_parse(p, "time:-7+2d8");
+	eq(r, PARSE_ERROR_OUT_OF_BOUNDS);
+	r = parser_parse(p, "time:65533+1d4");
+	eq(r, PARSE_ERROR_OUT_OF_BOUNDS);
+	r = parser_parse(p, "time:65536");
+	eq(r, PARSE_ERROR_OUT_OF_BOUNDS);
 	ok;
 }
 
@@ -689,12 +716,9 @@ const char *suite_name = "parse/curse";
 /*
  * test_missing_record_header0() has to be before test_name0(),
  * test_combined0(), test_missing_effect0(), and test_missing_dice0().
- * test_type0(), test_type_bad0(), test_weight0(), test_weight_bad0(),
- * test_combat0(), test_effect0(), test_effect_bad0(), test_effect_yx0(),
- * test_dice0(), test_dice_bad0(), test_expr0(), test_expr_bad0(), test_msg0(),
- * test_time0(), test_flags0(), test_flags_bad0(), test_values0(),
- * test_values_bad0(), test_desc(), test_conflict0(), test_conflict_flags0(),
- * and test_conflict_flags_bad0() have to be after test_name0().
+ * Unless otherwise specified, any test other than test_name0(),
+ * test_combined0(), test_missing_effect0(), or test_missing_dice0() has
+ * to be after test_name0().
  */
 struct test tests[] = {
 	{ "missing_record_header0", test_missing_record_header0 },
@@ -713,6 +737,7 @@ struct test tests[] = {
 	{ "expr_bad0", test_expr_bad0 },
 	{ "msg0", test_msg0 },
 	{ "time0", test_time0 },
+	{ "time_bad0", test_time_bad0 },
 	{ "flags0", test_flags0 },
 	{ "flags_bad0", test_flags_bad0 },
 	{ "values0", test_values0 },
