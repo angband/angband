@@ -648,7 +648,7 @@ jobs:
     needs: [setup, docconvert]
     name: Nintendo DS
     runs-on: ubuntu-latest
-    container: skylyrac/blocksds:slim-latest
+    container: skylyrac/blocksds:slim-v1.25.0
     steps:
       - name: Download Artifact with Configuration Information
         uses: actions/download-artifact@v8

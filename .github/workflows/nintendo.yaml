@@ -70,7 +70,7 @@ jobs:
   blocksds:
     name: Nintendo DS (BlocksDS)
     runs-on: ubuntu-latest
-    container: skylyrac/blocksds:slim-latest
+    container: skylyrac/blocksds:slim-v1.25.0
     steps:
       - name: Clone Project
         uses: actions/checkout@v6
