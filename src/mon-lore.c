@@ -1713,6 +1713,8 @@ void lore_append_abilities(textblock *tb, const struct monster_race *race,
 						   initial_pronoun);
 	if (rf_has(known_flags, RF_REGENERATE))
 		textblock_append(tb, "%s regenerates quickly.  ", initial_pronoun);
+	if (rf_has(known_flags, RF_SPIRIT))
+		textblock_append(tb, "%s has a spirit.  ", initial_pronoun);
 
 	/* Describe light */
 	if (race->light > 1) {
