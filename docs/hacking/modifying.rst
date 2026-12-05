@@ -23,14 +23,18 @@ The data files
 
 constants.txt
   This file contains game values such as carried item capacity, visual range
-  and dungeon level and town dimensions.
+  and dungeon level and town dimensions.  In the source code, the parsing
+  of this file is configured in init.c:  look for init_parse_constants() and
+  constants_parser.
 
 object_base.txt
   This file contains the names and common properties of the basic object
   classes - scroll, sword, ring, and so on.  All objects have an object base.
   Each object base is assigned a 'tval' - a numeric index.  The tvals are
   defined in src/list-tvals.h.  While adding new object bases is possible,
-  it is unlikely to do much without deeper changes to the game.
+  it is unlikely to do much without deeper changes to the game.  In the source
+  code, the parsing of this file is configured in obj-init.c:  look for
+  init_parse_object_base() and object_base_parser.
 
 object.txt
   This file contains the names, properties and description of all the object
@@ -39,130 +43,170 @@ object.txt
   object base, and is also allocated another numeric index called an 'sval'.
   A tval-sval pair completely identifies an object - since the tval and sval
   are saved to savefiles, removing or adding objects is likely to render
-  existing save files unusable.
+  existing save files unusable.  In the source code, the parsing of this
+  file is configured in obj-init.c:  look for init_parse_object() and
+  object_parser.
 
 ego_item.txt
   This file contains the names, properties and description of ego items, which
   are magically enhanced weapons and armour.  New ego items can be added or
   removed at will, although removing or changing one with an instance currently
-  in the game might cause problems.
+  in the game might cause problems.  In the source code, the parsing of this
+  file is configured in obj-init.c:  look for init_parse_ego() and ego_parser.
 
 artifact.txt
   This file contains the names, properties and description of artifacts, which
   are unique items - only one of each will ever be generated.  If you are
   considering major changes, new artifacts are one of the most visible signs of
-  a change of theme.  Regardless, new artifacts are easy and fun to design.
+  a change of theme.  Regardless, new artifacts are easy and fun to design.  In
+  the source code, the parsing of this file is configured in obj-init.c:  look
+  for init_parse_artifact() and artifact_parser.
 
 names.txt
   This file contains lists of words which are used to generate names for
   random character names, random artifacts and scrolls.  Again, in the case
-  of a change of theme, this is a good way of displaying the new theme.
+  of a change of theme, this is a good way of displaying the new theme.  In
+  the soruce code, the parsing of this file is configured in init.c:  look for
+  init_parse_names() and names_parser.
 
 activation.txt
   Activations are used for artifacts and some regular objects, and could be
   used for ego items (although none currently are).  Some standard artifacts
   from artifact.txt have activations, and random artifacts may have any
   activation from this file chosen for them.  Activations can be made up of
-  any effects (see list-effects.h and effect-handler-*something*.c).
+  any effects (see list-effects.h and effect-handler-*something*.c).  In the
+  source code, the parsing of this file is configured in obj-init.c:  look for
+  init_parse_act() and act_parser.
 
 flavor.txt
   Items such as potions and wands are assigned a flavor per object kind,
   different in each game.  There need to be at least as many flavors for each
-  flavored object base as objects with that base.
+  flavored object base as objects with that base.  In the source code, the
+  parsing of this file is configured in init.c:  look for init_parse_flavor()
+  and flavor_parser.
 
 monster_base.txt
   Monster bases are the monster equivalent of object bases - classes of monster
   like orc, troll or vampire.  This file contains the properties common across
-  all monsters in each of these classes.
+  all monsters in each of these classes.  In the source code, the parsing of
+  this file is configured in mon-init.c:  look for init_parse_mon_base() and
+  mon_base_parser.
 
 monster.txt
   This contains the detail of all monster races, each of which will have its
   monster base properties plus additional ones.  Some monsters are unique, and
-  once killed will never reappear.
+  once killed will never reappear.  In the source code, the parsing of this
+  file is configured in mon-init.c:  look for init_parse_monster() and
+  monster_parser.
 
 monster_spell.txt
   All the spells that can be cast by monsters (and are referred to in the
   'spells:' lines in monster.txt) are defined in this file.  As with
-  activations, monster spells are built up from effects.
+  activations, monster spells are built up from effects.  In the source code,
+  the parsing of this file is configured in mon-init.c:  look for
+  init_parse_mon_spell() and mon_spell_parser.
 
 pain.txt
   This file contains the various messages that are given to describe how a
-  monster responds to attack.
+  monster responds to attack.  In the source code, the parsing of this file
+  is configured in mon-init.c:  look for init_parse_pain() and pain_parser.
 
 pit.txt
   Dungeon levels can contain pits - rooms full of a particular selection of
   monsters.  This file defines these selections.  They can also be used, for
   example, to generate partial or complete dungeon levels with themed monsters.
+  In the source code, the parsing of this file is configured in mon-init.c:
+  look for init_parse_pit() and pit_parser.
 
 class.txt
   This file completely defines how player classes work, including all details
   of castable spells.  There are some class-specific properties hard-coded,
   which are referred to via the 'flags:' lines, and appear in
-  list-player-flags.h.
+  list-player-flags.h.  In the source code, the parsing of this file is
+  configured in init.c:  look for init_parse_class() and class_parser.
 
 p_race.txt
   This file defines all player race characteristics.  Race-specific code is
-  handled as for classes.
+  handled as for classes.  In the source code, the parsing of this file is
+  configured in init.c:  look for init_parse_p_race() and p_race_parser.
 
 body.txt
   Every player race has a body, which defines what equipment they can use.
   Currently there is only one body, which all races use, but this is easily
-  changeable for significant effect.
+  changeable for significant effect.  In the source code, the parsing of this
+  file is configured in init.c:  look for init_parse_body() and body_parser.
 
 history.txt
   This file is for creating the player background found on the character
   screen.  If a new race is introduced, a selection of background information
-  for it will need to be added.
+  for it will need to be added.  In the source code, the parsing of this
+  file is configured in init.c:  look for init_parse_history() and
+  history_parser.
 
 hints.txt
   This is simply a list of general pieces of advice that shopkeepers will give
-  to their customers.
+  to their customers.  In the source code, the parsing of this file is
+  configured in init.c:  look for init_parse_hints() and hints_parser.
 
 quest.txt
   This file defines the quest monsters (Sauron and Morgoth) and where they
   appear.  This currently can't easily be changed, as there are still
-  hard-coded aspects of the quests.
+  hard-coded aspects of the quests.  In the source code, the parsing of this
+  file is configured in player-quest.c:  look for init_parse_quest() and
+  quests_parser.
 
 shape.txt
   Defines alternate shapes that player can assume through spells or magic
   items.  Such a spell or magic item would include
-  "SHAPECHANGE:*name of shape to assume*" in its list of effects.
+  "SHAPECHANGE:*name of shape to assume*" in its list of effects.  In the
+  source code, the parsing of this file is configured in init.c:  look for
+  init_parse_shape() and shape_parser.
 
 terrain.txt
   This file defines the kind of terrain which can appear in Angband, and its
   properties.  Current terrain can be changed (with possibly large effects),
   but removing it without code changes is likely to break the game.  Adding
   new terrain will have no effect by itself, because there is no mechanism
-  for it to appear.
+  for it to appear.  In the source code, the parsing of this file is
+  configured in init.c:  look for init_parse_feat() and feat_parser.
 
 trap.txt
   This defines all floor traps, door locks, webs, player decoys, and
   glyphs of warding.  Traps that can appear on chests are defined elsewhere,
   chest_trap.txt.  Actual trap effects appear in list-effects.h and
-  effect-handler-*something*.c.
+  effect-handler-*something*.c.  In the source code, the parsing of this
+  file is configured in init.c:  look for init_parse_trap() and trap_parser.
 
 chest_trap.txt
   This defines the traps and locks that can appear on chests.  Floor traps
   are defined in trap.txt.  Actual trap effects appear in list-effects.h
-  and effect-handler-*something*.c.
+  and effect-handler-*something*.c.  In the source code, the parsing of this
+  file is configured in obj-chest.c:  look for init_parse_chest_trap() and
+  chest_trap_parser.
 
 room_template.txt
   This is a list of templates for interesting-shaped rooms which appear in the
-  dungeon.  These can easily be changed and new ones added.
+  dungeon.  These can easily be changed and new ones added.  In the source
+  code, the parsing of this file is configured in generate.c:  look for
+  init_parse_room() and room_parser.
 
 vault.txt
   Similar to room_template.txt, this handles vaults, which are very dangerous
-  and lucrative rooms.
+  and lucrative rooms.  In the source code, the parsing of this file is
+  configured in generate.c:  look for init_parse_vault() and vault_parser.
 
 visuals.txt
   Configures the sequences of colors used by monsters with the ATTR_FLICKER
-  flag.
+  flag.  In the source code, the parsing of this file is configured in
+  ui-visuals.c:  look for visuals_file_parser_init() and visuals_file_parser.
 
 dungeon_profile.txt
   This file contains fairly technical details about the different types of
   dungeon level which can be generated.  The actual generation routines are in
   gen-cave.c; the information here consists of parameters for generating
-  individual levels, and for how often given level types appear.
+  individual levels, and for how often given level types appear.  In the
+  source code, the parsing of this file is configured in generate.c:  look
+  for init_parse_profile() and profile_parser.
 
 world.txt
   This defines how the levels of the dungeon are linked.  It is very much a
@@ -173,39 +217,53 @@ world.txt
   else likely requires changes to struct level in game-world.h,
   level generation, and how the player interacts with the terrain (staircases
   in Angband) that links levels.  Depending on what aspects of that world
-  layout you want to be configurable, the contents of world.txt and how it is
-  parsed in init.c probably will be nothing like what is in Angband.
+  layout you want to be configurable, the contents of world.txt will be
+  nothing like what it is in Angband.  In the source code, the parsing of
+  this file is configured in init.c:  look for init_parse_world() and
+  world_parser.
 
 store.txt
-  This details the shop owners and their relative generosity.
+  This details the shop owners and their relative generosity.  In the source
+  code, the parsing of this file is configured in store.c:  look for
+  init_parse_stores() and store_parser.
 
 blow_effects.txt
   This defines effects to the player caused by monster attacks.  The simplest
   monster attacks just deal damage, but others can affect the player's status,
-  stats or inventory.
+  stats or inventory.  In the source code, the parsing of this file is
+  configured in mon-init.c:  look for init_parse_eff() and eff_parser.
 
 blow_methods.txt
   This details the different ways monsters can attack (hit, claw, etc.).  It
   affects the messages the player gets, and also whether the blow can stun
-  or cut the player.
+  or cut the player.  In the source code, the parsing of this file is
+  configured in mon-init.c:  look for init_parse_meth() and meth_parser.
 
 brand.txt
-  This details how weapon brands work.
+  This details how weapon brands work.  In the source code, the parsing
+  of this file is configured in obj-init.c:  look for init_parse_brand()
+  and brand_parser.
 
 slay.txt
-  This details how weapons can be more effective against certain monsters.
+  This details how weapons can be more effective against certain monsters.  In
+  the source code, the parsing of this file is configured in obj-init.c:  look
+  for init_parse_slay() and slay_parser.
 
 curse.txt
   This file contains all the different curses that can be applied to objects.
   It includes what type of object they can be applied to, random effects they
-  can cause, and how they change an object's properties.
+  can cause, and how they change an object's properties.  In the source code,
+  the parsing of this file is configured in obj-init.c:  look for
+  init_parse_curse() and curse_parser.
 
 object_property.txt
   This file gives details about what properties an object can have (apart from
   basic combat and armor class).  Every property has a code which is used
   in the game to refer to that property in some way. This means it is not
   possible to add new properties to this file and expect to have any effect,
-  but it is possible to change how existing properties work.
+  but it is possible to change how existing properties work.  In the source
+  code, the parsing of this file is configured in obj-init.c:  look for
+  init_parse_object_property() and object_property_parser.
 
 player_property.txt
   Configures properties the player can get from the player's race, class, or
@@ -215,7 +273,9 @@ player_property.txt
   list-elements.h.  Sets the names and descriptions used by the birth
   screens and the See abilities command, ``S``.  Sets up links to the column
   in the character screen's resistances panel and the line in the
-  equippable comparison that summarize the player's state.
+  equippable comparison that summarize the player's state.  In the source
+  code, the parsing of this file is configured in init.c:  look for
+  init_parse_player_prop() and player_property_parser.
 
 player_timed.txt
   This file defines some of the properties of timed effects (such as haste and
@@ -225,6 +285,8 @@ player_timed.txt
   To add new timed effects or change the way existing ones operate beyond
   what can be specified in player_timed.txt, you will have to alter
   src/list-player-timed.h and probably other files, and re-compile the game.
+  In the source code, the parsing of this file is configured in
+  player-timed.c:  look for init_parse_player_timed() and player_timed_parser.
 
 projection.txt
   This file contains a lot of the defining information about projections -
@@ -236,15 +298,20 @@ projection.txt
   attacks) or included in src/list-projections.h (for all other projections),
   and the code to implement their effects put in other source files -
   src/project-obj.c for effects on objects, and other similarly-named files.
+  In the source code, the parsing of this file is configured in
+  obj-init.c:  look for init_parse_projection() and projection_parser.
 
 realm.txt
   This contains a small amount of information about the four current magic
-  realms.
+  realms.  In the source code, the parsing of this file is configured in
+  init.c:  look for init_parse_realm() and realm_parser.
 
 summon.txt
   This contains definitions for the types of monsters that can be summoned.
   Adding a new summon type is not yet possible, because the summon spells are
-  hard-coded in src/list-mon-spells.h.
+  hard-coded in src/list-mon-spells.h.  In the source code, the parsing for
+  this file is configured in mon-summon.c:  look for init_parse_summon()
+  and summon_parser.
 
 ui_entry.txt
   Defines entries that will be displayed in the second part of the character
@@ -252,21 +319,30 @@ ui_entry.txt
   properties in object_property.txt and project_property.txt to bind them to
   those entries.  The intent is to make it possible to add or remove a property
   without having to update ui-player.c or ui-equipcmp.c in addition to the
-  changes necessary to have that property affect core gameplay.
+  changes necessary to have that property affect core gameplay.  In the source
+  code, the parsing of this file is configured in ui-entry.c:  look for
+  init_parse_ui_entry() and ui_entry_parser.
 
 ui_entry_base.txt
-  Provides templates for use by ui_entry.txt.
+  Provides templates for use by ui_entry.txt.  In the source code, the parsing
+  of this file is configured in ui-entry.c:  look for init_parse_ui_entry(),
+  ui_entry_parser, and run_parse_ui_entry().  In the last of those,
+  ui_entry_base.txt is parsed immediately before parsing ui_entry.txt.
 
 ui_entry_renderer.txt
   Defines techniques, referenced in ui_entry.txt, for rendering a property in
   the character sheet or equippable comparison.  While it is possible to add
   something that simply uses different palettes of symbols or colors than
   one of the current renderers, the basic rendering techniques are hard-coded
-  in list-ui-entry-renderers.h.
+  in list-ui-entry-renderers.h.  In the source code, the parsing of this file
+  is configured in ui-entry-renderers.c:  look for
+  init_parse_ui_entry_renderer() and ui_entry_renderer_parser.
 
 ui_knowledge.txt
   Handles some configuration of the knowledge menus, namely the layout of
-  the monster categories.
+  the monster categories.  In the source code, the parsign of this file
+  is configured in ui-knowledge.c:  look for init_ui_knowledge_parser()
+  and ui_knowledge_parser.
 
 Making Graphical Tilesets
 =========================
