@@ -1126,9 +1126,6 @@ static struct chunk *cave_generate(struct player *p, int height, int width)
 
 		error = NULL;
 
-		/* Mark the dungeon as being unready (to avoid artifact loss, etc) */
-		character_dungeon = false;
-
 		/* Allocate global data (will be freed when we leave the loop) */
 		dun = &dun_body;
 		dun->cent = mem_zalloc(z_info->level_room_max * sizeof(struct loc));
@@ -1396,6 +1393,12 @@ void prepare_next_level(struct player *p)
 	/* Deal with any existing current level */
 	if (character_dungeon) {
 		assert (p->cave);
+
+		/*
+		 * Mark the dungeon as being unready (to avoid artifact loss,
+		 * etc)
+		 */
+		character_dungeon = false;
 
 		if (persist) {
 			/* Arenas don't get stored */
