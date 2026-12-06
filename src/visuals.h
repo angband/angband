@@ -1,6 +1,6 @@
 /**
- * \file ui-visuals.h
- * \brief Appearance for screen elements.
+ * \file visuals.h
+ * \brief Display tricks (color cycling) not tied to a specific user interface
  *
  * Copyright (c) 2016 Ben Semmler
  *
@@ -16,10 +16,10 @@
  *    are included in all such copies.  Other copyrights may also apply.
  */
 
-#ifndef UI_VISUALS_H
-#define UI_VISUALS_H
+#ifndef VISUALS_H
+#define VISUALS_H
 
-extern struct init_module ui_visuals_module;
+extern struct init_module visuals_module;
 
 uint8_t visuals_cycler_get_attr_for_frame(const char *group_name,
 									   const char *cycle_name,
@@ -32,4 +32,4 @@ uint8_t visuals_cycler_get_attr_for_race(struct monster_race const *race,
 uint8_t visuals_flicker_get_attr_for_frame(uint8_t const selection_attr,
 										size_t const frame);
 
-#endif /* UI_VISUALS_H */
+#endif /* VISUALS_H */

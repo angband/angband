@@ -56,7 +56,7 @@
 #include "ui-prefs.h"
 #include "ui-store.h"
 #include "ui-term.h"
-#include "ui-visuals.h"
+#include "visuals.h"
 #include "wizard.h"
 
 /**

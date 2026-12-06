@@ -33,7 +33,7 @@
 #include "object.h"
 #include "player-spell.h"
 #include "project.h"
-#include "ui-visuals.h"
+#include "visuals.h"
 
 struct blow_method *blow_methods;
 struct blow_effect *blow_effects;
