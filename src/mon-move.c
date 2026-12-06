@@ -1756,15 +1756,9 @@ static void monster_reduce_sleep(struct monster *mon)
 		/* Update knowledge */
 		if (monster_is_obvious(mon)) {
 			if (woke_up) {
-				if (lore->wake < 255) {
-					lore->wake++;
-					lore_update(lore, player, mon->race);
-				}
+				lore_record_awakening(lore, player, mon->race);
 			} else {
-				if (lore->ignore < 255) {
-					lore->ignore++;
-					lore_update(lore, player, mon->race);
-				}
+				lore_record_ignore(lore, player, mon->race);
 			}
 		}
 	}
