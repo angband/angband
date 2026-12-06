@@ -291,13 +291,15 @@ static int blow_color(struct player *p, int blow_idx)
 void lore_learn_spell(struct monster_lore *lore, struct player *p,
 		const struct monster_race *race, int flag, bool incr)
 {
-	if (rsf_on(lore->spell_flags, flag)
-			&& rsf_has(race->spell_flags, flag)) {
+	bool learned_something = rsf_on(lore->spell_flags, flag);
+
+	if (rsf_has(race->spell_flags, flag)) {
 		if (incr) {
 			if (mon_spell_is_innate(flag)) {
 				if (lore->cast_innate < 255) {
 					if (lore->cast_innate == z_info->lore_cast_threshold) {
 						lore->innate_freq_known = true;
+						learned_something = true;
 					}
 					++lore->cast_innate;
 				}
@@ -305,6 +307,7 @@ void lore_learn_spell(struct monster_lore *lore, struct player *p,
 				if (lore->cast_spell < 255) {
 					if (lore->cast_spell == z_info->lore_cast_threshold) {
 						lore->spell_freq_known = true;
+						learned_something = true;
 					}
 					++lore->cast_spell;
 				}
@@ -315,12 +318,14 @@ void lore_learn_spell(struct monster_lore *lore, struct player *p,
 		 * See if everything is now known or if the user interface
 		 * needs to be redrawn.
 		 */
-		if (rsf_is_equal(lore->spell_flags, race->spell_flags)
-				&& lore_is_fully_known(lore, race)) {
-			lore->all_known = true;
-			lore_update(lore, p, race);
-		} else if (p->upkeep->monster_race == race) {
-			p->upkeep->redraw |= (PR_MONSTER);
+		if (learned_something) {
+			if (rsf_is_equal(lore->spell_flags, race->spell_flags)
+					&& lore_is_fully_known(lore, race)) {
+				lore->all_known = true;
+				lore_update(lore, p, race);
+			} else if (p->upkeep->monster_race == race) {
+				p->upkeep->redraw |= (PR_MONSTER);
+			}
 		}
 	}
 }
