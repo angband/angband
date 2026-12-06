@@ -1,6 +1,6 @@
 /**
- * \file ui-visuals.c
- * \brief Appearance for screen elements.
+ * \file visuals.c
+ * \brief Display tricks (color cycling) not tied to a specific user interface
  *
  * Copyright (c) 2016 Ben Semmler
  *
@@ -21,7 +21,7 @@
 #include "init.h"
 #include "monster.h"
 #include "parser.h"
-#include "ui-visuals.h"
+#include "visuals.h"
 #include "z-color.h"
 #include "z-util.h"
 
@@ -1097,12 +1097,12 @@ static struct file_parser visuals_file_parser = {
 	.cleanup = visuals_file_parser_cleanup
 };
 
-/* ----- UI Visuals Module ----- */
+/* ----- Visuals Module ----- */
 
 /**
  * Set up the visuals module. This includes parsing the visuals file.
  */
-static void ui_visuals_module_init(void)
+static void visuals_module_init(void)
 {
 	event_signal_message(EVENT_INITSTATUS, 0, "Initializing visuals");
 
@@ -1138,7 +1138,7 @@ static void ui_visuals_module_init(void)
 /**
  * Tear down the visuals module.
  */
-static void ui_visuals_module_cleanup(void)
+static void visuals_module_cleanup(void)
 {
 	visuals_flicker_free(visuals_flicker_table);
 	visuals_cycler_free(visuals_cycler_table);
@@ -1157,8 +1157,8 @@ static void ui_visuals_module_cleanup(void)
 /**
  * Visuals module registration.
  */
-struct init_module ui_visuals_module = {
-	.name = "ui-visuals",
-	.init = ui_visuals_module_init,
-	.cleanup = ui_visuals_module_cleanup
+struct init_module visuals_module = {
+	.name = "visuals",
+	.init = visuals_module_init,
+	.cleanup = visuals_module_cleanup
 };

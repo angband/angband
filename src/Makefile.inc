@@ -376,7 +376,7 @@ depgen:
  player-history.h list-history-types.h player-quest.h player-spell.h \
  player-timed.h list-player-timed.h project.h list-projections.h \
  randname.h store.h trap.h list-trap-flags.h ui-entry.h ui-entry-init.h \
- ui-visuals.h list-equip-slots.h
+ visuals.h list-equip-slots.h
 ./load.o: load.c angband.h h-basic.h z-bitflag.h z-form.h z-virt.h \
  z-color.h z-util.h z-rand.h config.h game-event.h z-type.h message.h \
  list-message.h player.h guid.h obj-properties.h z-file.h list-tvals.h \
@@ -468,7 +468,7 @@ depgen:
  list-mon-temp-flags.h list-mon-race-flags.h list-mon-spells.h \
  list-room-flags.h init.h mon-init.h mon-lore.h z-textblock.h mon-msg.h \
  list-mon-message.h mon-spell.h mon-util.h obj-tval.h obj-util.h \
- player-spell.h project.h list-projections.h ui-visuals.h
+ player-spell.h project.h list-projections.h visuals.h
 ./mon-list.o: mon-list.c game-world.h cave.h z-type.h h-basic.h z-bitflag.h \
  z-form.h z-virt.h list-square-flags.h list-terrain-flags.h \
  list-terrain.h mon-desc.h monster.h z-rand.h target.h mon-predicate.h \
@@ -1249,7 +1249,7 @@ depgen:
  list-projections.h savefile.h trap.h list-trap-flags.h ui-birth.h \
  ui-display.h ui-game.h ui-input.h ui-event.h ui-term.h ui-map.h \
  ui-mon-list.h ui-mon-lore.h ui-object.h ui-obj-list.h ui-output.h \
- ui-player.h ui-prefs.h ui-keymap.h ui-store.h ui-visuals.h wizard.h
+ ui-player.h ui-prefs.h ui-keymap.h ui-store.h visuals.h wizard.h
 ./ui-effect.o: ui-effect.c angband.h h-basic.h z-bitflag.h z-form.h \
  z-virt.h z-color.h z-util.h z-rand.h config.h game-event.h z-type.h \
  message.h list-message.h player.h guid.h obj-properties.h z-file.h \
@@ -1596,17 +1596,6 @@ depgen:
  ui-object.h ui-output.h ui-target.h
 ./ui-term.o: ui-term.c buildid.h h-basic.h ui-term.h ui-event.h z-color.h \
  z-util.h z-virt.h
-./ui-visuals.o: ui-visuals.c angband.h h-basic.h z-bitflag.h z-form.h \
- z-virt.h z-color.h z-util.h z-rand.h config.h game-event.h z-type.h \
- message.h list-message.h player.h guid.h obj-properties.h z-file.h \
- list-tvals.h list-object-flags.h list-kind-flags.h list-stats.h \
- list-object-modifiers.h object.h z-quark.h z-dice.h z-expression.h \
- list-elements.h list-origins.h option.h list-options.h \
- list-player-flags.h init.h datafile.h parser.h list-parser-errors.h \
- monster.h cave.h list-square-flags.h list-terrain-flags.h list-terrain.h \
- target.h mon-predicate.h mon-timed.h list-mon-timed.h mon-blows.h \
- list-mon-temp-flags.h list-mon-race-flags.h list-mon-spells.h \
- ui-visuals.h
 ./ui-wizard.o: ui-wizard.c angband.h h-basic.h z-bitflag.h z-form.h \
  z-virt.h z-color.h z-util.h z-rand.h config.h game-event.h z-type.h \
  message.h list-message.h player.h guid.h obj-properties.h z-file.h \
@@ -1619,6 +1608,17 @@ depgen:
  obj-pile.h obj-util.h player-calcs.h project.h source.h \
  list-projections.h ui-input.h ui-event.h ui-term.h ui-menu.h ui-output.h \
  z-textblock.h ui-prefs.h ui-keymap.h ui-wizard.h
+./visuals.o: visuals.c angband.h h-basic.h z-bitflag.h z-form.h \
+ z-virt.h z-color.h z-util.h z-rand.h config.h game-event.h z-type.h \
+ message.h list-message.h player.h guid.h obj-properties.h z-file.h \
+ list-tvals.h list-object-flags.h list-kind-flags.h list-stats.h \
+ list-object-modifiers.h object.h z-quark.h z-dice.h z-expression.h \
+ list-elements.h list-origins.h option.h list-options.h \
+ list-player-flags.h init.h datafile.h parser.h list-parser-errors.h \
+ monster.h cave.h list-square-flags.h list-terrain-flags.h list-terrain.h \
+ target.h mon-predicate.h mon-timed.h list-mon-timed.h mon-blows.h \
+ list-mon-temp-flags.h list-mon-race-flags.h list-mon-spells.h \
+ visuals.h
 ./wiz-debug.o: wiz-debug.c angband.h h-basic.h z-bitflag.h z-form.h \
  z-virt.h z-color.h z-util.h z-rand.h config.h game-event.h z-type.h \
  message.h list-message.h player.h guid.h obj-properties.h z-file.h \
