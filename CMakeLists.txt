@@ -894,6 +894,7 @@ set(ANGBAND_TEST_CASE_SOURCES
     parse/pain.c
     parse/parse.c
     parse/partrap.c
+    parse/pctrap.c
     parse/pit.c
     parse/pprop.c
     parse/proj.c
