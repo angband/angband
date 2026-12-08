@@ -1,4 +1,6 @@
 /**
+ * \file borg-formulas-calc.h
+ * \brief Declarations for parsing and calculating a formula from borg.txt
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim

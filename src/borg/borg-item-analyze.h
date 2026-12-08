@@ -1,4 +1,7 @@
 /**
+ * \file borg-item-analyze.h
+ * \brief Declarations for analyzing the power of an item
+ *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim
  *

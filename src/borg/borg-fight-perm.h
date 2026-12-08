@@ -1,4 +1,6 @@
 /**
+ * \file borg-fight-perm.h
+ * \brief Declarations for borg actions which persist during a fight
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim
