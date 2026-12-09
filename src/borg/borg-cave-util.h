@@ -1,4 +1,7 @@
 /**
+ * \file borg-cave-util.h
+ * \brief Declare miscellaneous borg routines for analzying the cave or a square
+ *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim
  *

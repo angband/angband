@@ -1,4 +1,7 @@
 /**
+ * \file borg-think-dungeon-util.h
+ * \brief Declarations for miscellaneous things the borg considers in the
+ * dungeon
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim

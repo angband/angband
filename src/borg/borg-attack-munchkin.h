@@ -1,4 +1,6 @@
 /**
+ * \file borg-attack-munchkin.h
+ * \brief Declarations for attacks in the borg's munchkin (super cautious) mode
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim
