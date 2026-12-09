@@ -1,4 +1,6 @@
 /**
+ * \file borg-think-store.h
+ * \brief Declarations for preparing to do things in town
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim

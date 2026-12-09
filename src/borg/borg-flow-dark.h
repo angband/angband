@@ -1,4 +1,6 @@
 /**
+ * \file borg-flow-dark.h
+ * \brief Declarations for moving the borg to a dark and intereresting grid
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim

@@ -1,4 +1,7 @@
 /**
+ * \file borg-cave-light.h
+ * \brief Declarations for the borg's handling of lighted squares in the cave
+ *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim
  *

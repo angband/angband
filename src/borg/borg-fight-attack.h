@@ -1,4 +1,6 @@
 /**
+ * \file borg-fight-attack.h
+ * \brief Declaractions for determining the borg's next attack (if any)
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim

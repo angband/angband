@@ -1,4 +1,6 @@
 /**
+ * \file borg-fight-defend.h
+ * \brief Declarations for determining the borg's next defensive move (if any)
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim
