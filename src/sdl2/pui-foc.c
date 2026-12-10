@@ -524,7 +524,7 @@ struct sdlpui_dialog *sdlpui_get_dialog_with_focus(
  * \param ah is SDLPUI_ACTION_HINT_KEY if the caller is interested in whether
  * c has key focus or SDLPUI_ACTION_HINT_MOUSE if the caller is interested
  * in whether c has mouse focus.
- * \return the one-base index of the control's component has the type of focus
+ * \return the one-based index of the control's component has the type of focus
  * indicated by ah.  Otherwise, return zero.
  */
 int sdlpui_control_has_focus(const struct sdlpui_control *c,

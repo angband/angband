@@ -295,8 +295,8 @@ struct sdlpui_control_funcs {
 	 * no component that accepts focus and contains the given coordinates;
 	 * otherwise returns the one-based index of the component at the given
 	 * coordinates.  May be NULL:  callers will then assume the control is
-	 * simple, accepts focus if get_interactable_component is not NULL and
-	 * returns a non-zero value.
+	 * simple, and accepts focus if get_interactable_component is not NULL
+	 * and returns a non-zero value.
 	 */
 	int (*get_interactable_component_at)(struct sdlpui_control *c,
 		Sint32 x, Sint32 y);
