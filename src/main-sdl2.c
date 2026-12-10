@@ -2233,10 +2233,10 @@ static void show_about(struct sdlpui_window *window, int x, int y)
 		sdlpui_simple_info_add_label(window->infod,
 			"Visit our forum at https://angband.live/forums/",
 			SDLPUI_HOR_CENTER);
-		sdlpui_complete_simple_info(window->infod, window);
 		window->infod->pop_callback = hide_about;
 		window->infod->rect.x = x;
 		window->infod->rect.y = y;
+		sdlpui_complete_simple_info(window->infod, window);
 	}
 	sdlpui_popup_dialog(window->infod, window, SDL_TRUE);
 }
@@ -2469,10 +2469,10 @@ static void show_sdl_details(struct sdlpui_window *window, int x, int y)
 				SDLPUI_HOR_LEFT);
 		}
 #endif
-		sdlpui_complete_simple_info(window->detaild, window);
 		window->detaild->pop_callback = hide_sdl_details;
 		window->detaild->rect.x = x;
 		window->detaild->rect.y = y;
+		sdlpui_complete_simple_info(window->detaild, window);
 	}
 	sdlpui_popup_dialog(window->detaild, window, SDL_TRUE);
 }
@@ -2606,9 +2606,9 @@ static struct sdlpui_dialog *handle_menu_windows(struct sdlpui_control *ctrl,
 			SDLPUI_HOR_LEFT, handle_menu_window, i, SDL_FALSE,
 			get_window_direct(window->app, i) != NULL);
 	}
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -2828,9 +2828,9 @@ static struct sdlpui_dialog *handle_menu_tile_sizes(struct sdlpui_control *ctrl,
 	sdlpui_create_menu_ranged_int(c, "- Tile height %d +",
 		SDLPUI_HOR_LEFT, handle_menu_tile_size, 1, disabled,
 		tile_height, MIN_TILE_HEIGHT, MAX_TILE_HEIGHT);
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -2862,9 +2862,9 @@ static struct sdlpui_dialog *handle_menu_tile_sets(struct sdlpui_control *ctrl,
 			current_graphics_mode->grafID == mode->grafID);
 		mode = mode->pNext;
 	}
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -2883,9 +2883,9 @@ static struct sdlpui_dialog *handle_menu_tiles(struct sdlpui_control *ctrl,
 	c = sdlpui_get_simple_menu_next_unused(result, SDLPUI_MFLG_NONE);
 	sdlpui_create_submenu_button(c, "Size", SDLPUI_HOR_LEFT,
 		handle_menu_tile_sizes, SDLPUI_CHILD_MENU_RIGHT, 0, SDL_FALSE);
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -3079,9 +3079,9 @@ static struct sdlpui_dialog *handle_menu_font_sizes(
 		subwindow->font->size, subwindow->min_font_size,
 		(subwindow->min_font_size < subwindow->max_font_size) ?
 		subwindow->max_font_size - 1 : subwindow->min_font_size);
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -3141,9 +3141,9 @@ static struct sdlpui_dialog *handle_menu_font_names(struct sdlpui_control *ctrl,
 			(int)subwindow->index + MAX_SUBWINDOWS * i,
 			SDL_FALSE, subwindow->font->index == i);
 	}
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -3173,9 +3173,9 @@ static struct sdlpui_dialog *handle_menu_purpose(struct sdlpui_control *ctrl,
 		}
 		++i;
 	}
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -3197,9 +3197,9 @@ static struct sdlpui_dialog *handle_menu_font(struct sdlpui_control *ctrl,
 	sdlpui_create_submenu_button(c, "Size", SDLPUI_HOR_LEFT,
 		handle_menu_font_sizes, SDLPUI_CHILD_MENU_RIGHT, tag,
 		SDL_FALSE);
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -3303,9 +3303,9 @@ static struct sdlpui_dialog *handle_menu_alpha(struct sdlpui_control *ctrl,
 			(is_close_to(alpha, subwindow->color.a,
 			DEFAULT_ALPHA_STEP / 2)) ? SDL_TRUE : SDL_FALSE);
 	}
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -3382,9 +3382,9 @@ static struct sdlpui_dialog *handle_menu_terms(struct sdlpui_control *ctrl,
 	c = sdlpui_get_simple_menu_next_unused(result, SDLPUI_MFLG_NONE);
 	sdlpui_create_menu_toggle(c, "Top", SDLPUI_HOR_LEFT,
 		handle_menu_top, tag, SDL_FALSE, subwindow->always_top);
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -3442,9 +3442,9 @@ static struct sdlpui_dialog *handle_menu_button(struct sdlpui_control *ctrl,
 	c = sdlpui_get_simple_menu_next_unused(result, SDLPUI_MFLG_NONE);
 	sdlpui_create_menu_button(c, "Quit", SDLPUI_HOR_LEFT,
 		handle_menu_quit, 0, SDL_FALSE);
-	sdlpui_complete_simple_menu(result, window);
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
+	sdlpui_complete_simple_menu(result, window);
 
 	return result;
 }
@@ -6229,6 +6229,13 @@ static void load_status_bar(struct sdlpui_window *window)
 	sdlpui_create_menu_toggle(c, "Size", SDLPUI_HOR_CENTER,
 		handle_button_movesize, 1, SDL_FALSE,
 		window->size_state.active);
+	/*
+	 * Anchored to the top left corner of the window and not dismissed
+	 * when submenus are popped down.
+	 */
+	window->status_bar->rect.x = 0;
+	window->status_bar->rect.y = 0;
+	window->status_bar->pinned = SDL_TRUE;
 	sdlpui_complete_simple_menu(window->status_bar, window);
 	if (window->status_bar->ftb->query_minimum_size) {
 		(*window->status_bar->ftb->query_minimum_size)(
@@ -6248,13 +6255,6 @@ static void load_status_bar(struct sdlpui_window *window)
 			window->status_bar->rect.h = h;
 		}
 	}
-	/*
-	 * Anchored to the top left corner of the window and not dismissed
-	 * when submenus are popped down.
-	 */
-	window->status_bar->rect.x = 0;
-	window->status_bar->rect.y = 0;
-	window->status_bar->pinned = SDL_TRUE;
 	sdlpui_popup_dialog(window->status_bar, window, SDL_FALSE);
 }
 
