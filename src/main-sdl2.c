@@ -559,7 +559,7 @@ static void recreate_textures(struct my_app *a, bool all);
 
 const char help_sdl2[] = "SDL2 frontend, subopts -v";
 static struct my_app g_app;
-static Uint32 SHORTCUT_EDITOR_CODE;
+static Uint32 MY_SHORTCUT_EDITOR;
 
 /*
  * Provide the hooks needed by primitive UI toolkit for SDL2.
@@ -1454,7 +1454,7 @@ static SDL_bool handle_shortcut_editor_key(struct sdlpui_dialog *d,
 	keycode_t ch;
 	uint8_t mods;
 
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	if (pse->changing_shortcut == -1) {
 		return sdlpui_dialog_handle_key(d, w, e);
@@ -1493,7 +1493,7 @@ static SDL_bool handle_shortcut_editor_textin(struct sdlpui_dialog *d,
 	keycode_t ch;
 	uint8_t mods;
 
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	if (pse->changing_shortcut == -1) {
 		return sdlpui_dialog_handle_textin(d, w, e);
@@ -1531,7 +1531,7 @@ static void render_shortcut_editor(struct sdlpui_dialog *d,
 	const SDL_Color *color;
 	int i;
 
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	SDLPUI_RENDER_TRACER("shortcut editor", d, "(not extracted)", d->rect,
 		d->rect, d->texture);
@@ -1580,7 +1580,7 @@ static struct sdlpui_control* goto_shortcut_editor_first_control(
 	struct shortcut_editor_data *pse;
 	struct sdlpui_control *result;
 
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	result = &pse->change_buttons[0];
 	sdlpui_begin_focus_transaction();
@@ -1601,7 +1601,7 @@ static void step_shortcut_editor_control(struct sdlpui_dialog *d,
 	int i = 0;
 	struct sdlpui_control *new_c = NULL;
 
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	while (1) {
 		if (i >= MAX_WINDOWS) {
@@ -1648,7 +1648,7 @@ static struct sdlpui_control *find_shortcut_editor_control_containing(
 	struct shortcut_editor_data *pse;
 	struct sdlpui_control *c = NULL;
 
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 
 	/* Make the coordinates relative to the dialog. */
@@ -1697,7 +1697,7 @@ static void query_shortcut_editor_natural_size(struct sdlpui_dialog *d,
 	struct shortcut_editor_data *pse;
 	int dw = 0, dh = 0, cw, ch, roww, rowh;
 
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	(*pse->labels[0].ftb->query_natural_size)(&pse->labels[0],
 		d, w, &roww, &rowh);
@@ -1742,7 +1742,7 @@ static void resize_shortcut_editor(struct sdlpui_dialog *d,
 	struct shortcut_editor_data *pse;
 	int i, x, y, cw, ch, cw1, ch1, rowh;
 
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 #ifndef NDEBUG
 	{
@@ -1894,7 +1894,7 @@ static Uint32 reassign_shortcut_editor_ids(struct sdlpui_dialog *d,
 	if (start > SDL_MAX_UINT32 - 4 * (MAX_WINDOWS + 1)) {
 		return 0;
 	}
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	d->id = start;
 	for (i = 0; i < MAX_WINDOWS; ++i) {
@@ -1915,7 +1915,7 @@ static void cleanup_shortcut_editor(struct sdlpui_dialog *d)
 	struct shortcut_editor_data *pse;
 	int i;
 
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	for (i = 0; i < MAX_WINDOWS; ++i) {
 		if (pse->labels[i].ftb->cleanup) {
@@ -1954,7 +1954,7 @@ static void handle_shortcut_change(struct sdlpui_control *c,
 	int tag = sdlpui_get_tag(c);
 
 	(void)hint;
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	SDL_assert(tag >= 0 && tag < MAX_WINDOWS);
 	pse->changing_shortcut = tag;
@@ -1971,7 +1971,7 @@ static void handle_shortcut_clear(struct sdlpui_control *c,
 	int tag = sdlpui_get_tag(c);
 
 	(void)hint;
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	SDL_assert(tag >= 0 && tag < MAX_WINDOWS);
 	if (w->app->menu_shortcuts[tag].type != EVT_NONE) {
@@ -2004,7 +2004,7 @@ static void handle_shortcut_editor_reset(struct sdlpui_control *c,
 	int i;
 
 	(void)hint;
-	SDL_assert(d->type_code == SHORTCUT_EDITOR_CODE && d->priv);
+	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
 	for (i = 0; i < MAX_WINDOWS; ++i) {
 		if (w->app->menu_shortcuts[i].type == EVT_NONE) {
@@ -2132,7 +2132,7 @@ static void show_shortcut_editor(struct sdlpui_window *w, int x, int y)
 	w->shorte->texture = NULL;
 	w->shorte->priv = pse;
 	w->shorte->id = id;
-	w->shorte->type_code = SHORTCUT_EDITOR_CODE;
+	w->shorte->type_code = MY_SHORTCUT_EDITOR;
 	w->shorte->tag = 0;
 	w->shorte->pinned = SDL_FALSE;
 	w->shorte->dirty.value = SDL_TRUE;
@@ -7415,8 +7415,8 @@ static void init_systems(void)
 	if (sdlpui_init()) {
 		quit("sdlpui_init() failed");
 	}
-	SHORTCUT_EDITOR_CODE = sdlpui_register_code("ANGBAND_SHORTCUT_EDITOR");
-	SDL_assert(SHORTCUT_EDITOR_CODE);
+	MY_SHORTCUT_EDITOR = sdlpui_register_code("MY_SHORTCUT_EDITOR");
+	SDL_assert(MY_SHORTCUT_EDITOR);
 
 	/* On (some?) Macs the touchpad sends both mouse events and touch events;
 	 * the latter interfere badly with the working of the status bar */
