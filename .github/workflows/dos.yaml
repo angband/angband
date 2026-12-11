@@ -34,7 +34,7 @@ jobs:
         run: |
           projname=$(cd src && make -f Makefile.ibm print-project-name | sed -En 's/^our-project-name=//p')
           mkdir dosroot
-          wget --no-verbose https://sandmann.dotster.com/cwsdpmi/csdpmi7b.zip
+          wget --no-verbose https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/util/system/cwsdpmi/csdpmi7b.zip
           unzip csdpmi7b.zip -d dosroot
           unzip $projname.zip -d dosroot
 
