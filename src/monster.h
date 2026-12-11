@@ -75,21 +75,21 @@ enum
  * Categories for the monster race flags
  */
 enum monster_flag_type {
-	RFT_NONE = 0,	/* placeholder flag */
-	RFT_OBV,		/* an obvious property */
-	RFT_DISP,		/* for display purposes */
-	RFT_GEN,		/* related to generation */
-	RFT_NOTE,		/* especially noteworthy for lore */
-	RFT_BEHAV,		/* behaviour-related */
-	RFT_DROP,		/* drop details */
-	RFT_DET,		/* detection properties */
-	RFT_ALTER,		/* environment shaping */
-	RFT_RACE_N,		/* types of monster (noun) */
-	RFT_RACE_A,		/* types of monster (adjective) */
-	RFT_VULN,		/* vulnerabilities with no corresponding resistance */
-	RFT_VULN_I,		/* vulnerabilities with a corresponding resistance */
-	RFT_RES,		/* elemental resistances */
-	RFT_PROT,		/* immunity from status effects */
+	RFT_NONE = 0,	/**< placeholder flag */
+	RFT_OBV,	/**< an obvious property */
+	RFT_DISP,	/**< for display purposes */
+	RFT_GEN,	/**< related to generation */
+	RFT_NOTE,	/**< especially noteworthy for lore */
+	RFT_BEHAV,	/**< behaviour-related */
+	RFT_DROP,	/**< drop details */
+	RFT_DET,	/**< detection properties */
+	RFT_ALTER,	/**< environment shaping */
+	RFT_RACE_N,	/**< types of monster (noun) */
+	RFT_RACE_A,	/**< types of monster (adjective) */
+	RFT_VULN,	/**< vulnerabilities with no corresponding resistance */
+	RFT_VULN_I,	/**< vulnerabilities with a corresponding resistance */
+	RFT_RES,	/**< elemental resistances */
+	RFT_PROT,	/**< immunity from status effects */
 
 	RFT_MAX
 };
@@ -129,36 +129,40 @@ enum
 #define RSF_SIZE               FLAG_SIZE(RSF_MAX)
 
 
-/** Structures **/
-
 /**
  * The monster flag structure
  */
 struct monster_flag {
-	uint16_t index;			/* the RF_ index */
-	uint16_t type;			/* RFT_ category */
-	const char *desc;		/* lore description */
+	uint16_t index;			/**< the RF_ index */
+	uint16_t type;			/**< RFT_ category */
+	const char *desc;		/**< lore description */
 };
 
 /**
  * Monster blows
  */
 struct monster_blow {
-	struct monster_blow *next;	/* Unused after parsing */
+	struct monster_blow *next;	/**< Unused after parsing */
 
-	struct blow_method *method;	/* Method */
-	struct blow_effect *effect;	/* Effect */
-	random_value dice;			/* Damage dice */
-	int times_seen;				/* Sightings of the blow (lore only) */
+	struct blow_method *method;	/**< Method */
+	struct blow_effect *effect;	/**< Effect */
+	random_value dice;		/**< Damage dice */
+	int times_seen;			/**< Sightings of the blow (lore only) */
 };
 
 /**
  * Monster pain messages
  */
 struct monster_pain {
-	const char *messages[7];
-	int pain_idx;
-	
+	const char *messages[7];	/**< Messages, missing the starting
+						subject, to use when a monster
+						is damaged; see message_pain()
+						for how a message is selected
+						from the set of 7 */
+	int pain_idx;			/**< The index that monster_base.txt
+						uses to link to a set of
+						messages */
+
 	struct monster_pain *next;
 };
 
@@ -169,15 +173,15 @@ struct monster_pain {
 struct monster_spell_level {
 	struct monster_spell_level *next;
 
-	int power;				/* Spell power at which this level starts */
-	char *lore_desc;		/* Description of the attack used in lore text */
-	uint8_t lore_attr;		/* Color of the attack used in lore text */
-	uint8_t lore_attr_resist;	/* Color used in lore text when resisted */
-	uint8_t lore_attr_immune;	/* Color used in lore text when resisted strongly */
-	char *message;			/* Description of the attack */
-	char *blind_message;	/* Description of the attack if unseen */
-	char *miss_message;		/* Description of a missed attack */
-	char *save_message;		/* Message on passing saving throw, if any */
+	int power;			/**< Spell power at which this level starts */
+	char *lore_desc;		/**< Description of the attack used in lore text */
+	uint8_t lore_attr;		/**< Color of the attack used in lore text */
+	uint8_t lore_attr_resist;	/**< Color used in lore text when resisted */
+	uint8_t lore_attr_immune;	/**< Color used in lore text when resisted strongly */
+	char *message;			/**< Description of the attack */
+	char *blind_message;		/**< Description of the attack if unseen */
+	char *miss_message;		/**< Description of a missed attack */
+	char *save_message;		/**< Message on passing saving throw, if any */
 };
 
 /**
@@ -186,30 +190,36 @@ struct monster_spell_level {
 struct monster_spell {
 	struct monster_spell *next;
 
-	uint16_t index;				/* Numerical index (RSF_FOO) */
-	int msgt;				/* Flag for message colouring */
-	int hit;				/* To-hit level for the attack */
-	struct effect *effect;	/* Effect(s) of the spell */
-	struct monster_spell_level *level;	/* Spell power dependent details */
+	uint16_t index;				/**< Numerical index (RSF_FOO) */
+	int msgt;				/**< Flag for message colouring */
+	int hit;				/**< To-hit level for the attack */
+	struct effect *effect;			/**< Effect(s) of the spell */
+	struct monster_spell_level *level;	/**< Details dependent on the spell's power */
 };
 
 
 /**
- * Alternate spell message for a particular monster.
+ * Values for struct monster_alt_msg_type field
  */
 enum monster_altmsg_type {
-	MON_ALTMSG_SEEN,
-	MON_ALTMSG_UNSEEN,
-	MON_ALTMSG_MISS
+	MON_ALTMSG_SEEN,	/**< override the message field from the
+					relevant struct monster_spell_level */
+	MON_ALTMSG_UNSEEN,	/**< override the blind_message field from the
+					relevant struct monster_spell_level */
+	MON_ALTMSG_MISS		/**< override the miss_message field from the
+					relevant struct monster_spell_level */
 };
+/**
+ * Alternate spell message for a particular monster
+ */
 struct monster_altmsg {
 	struct monster_altmsg *next;
 
-	char *message;				/* The alternate text;
+	char *message;				/**< The alternate text;
 							"" for no message */
-	enum monster_altmsg_type msg_type;	/* Which of the spell's messages
-							to override */
-	uint16_t index;				/* The spell's numerical
+	enum monster_altmsg_type msg_type;	/**< Which of the spell's
+							messages to override */
+	uint16_t index;				/**< The spell's numerical
 							index (RSF_FOO) */
 };
 
@@ -220,24 +230,37 @@ struct monster_altmsg {
 struct monster_base {
 	struct monster_base *next;
 
-	char *name;			/* Name for recognition in code */
-	char *text;			/* In-game name */
-	bitflag flags[RF_SIZE];         /* Flags */
-	wchar_t d_char;			/* Default monster character */
-	struct monster_pain *pain;	/* Pain messages */
+	char *name;			/**< Name for recognition in code */
+	char *text;			/**< In-game name */
+	bitflag flags[RF_SIZE];         /**< Flags */
+	wchar_t d_char;			/**< Default monster character */
+	struct monster_pain *pain;	/**< Pain messages */
 };
 
 
 /**
- * Specified monster drops
+ * Hold a specific item drop for a type of monster; configured by a
+ * drop: or drop-base: directive in monster.txt
  */
 struct monster_drop {
 	struct monster_drop *next;
-	struct object_kind *kind;
-	unsigned int tval;
-	unsigned int percent_chance;
-	unsigned int min;
-	unsigned int max;
+	struct object_kind *kind;	/**< Points to the kind to be dropped;
+						if NULL, drop any kind that
+						belongs to tval */
+	unsigned int tval;		/**< Drop any kind from tval if kind
+						is NULL; is zero when kind is
+						not NULL */
+	unsigned int percent_chance;	/**< The chance that this drop is
+						included with the rest of the
+						monster's drops */
+	unsigned int min;		/**< The stack dropped will have
+						min + randint0(max - min)
+						items unless the item is
+						an artifact */
+	unsigned int max;		/**< The stack dropped will have
+						min + randint0(max - min)
+						items unless the item is
+						an artifact */
 };
 
 enum monster_group_role {
@@ -253,12 +276,37 @@ enum monster_group_role {
  */
 struct monster_friends {
 	struct monster_friends *next;
-	char *name;
-	struct monster_race *race;
-	enum monster_group_role role;
-	unsigned int percent_chance;
-	unsigned int number_dice;
-	unsigned int number_side;
+	char *name;			/**< Used transiently during
+						initialization; otherwise it
+						is NULL; during initialization,
+						it will either be "same" to
+						use the same monster type as
+						the monster who has this
+						friend or the name of the
+						type of monster */
+	struct monster_race *race;	/**< The type of monster */
+	enum monster_group_role role;	/**< The role this friend plays in the
+						group  */
+	unsigned int percent_chance;	/**< Chance this friend
+						appears alongside the monster
+						who has it as a friend; note
+						that subsequent tests can
+						reject this friend after that
+						initial dice roll */
+	unsigned int number_dice;	/**< The number of this type of friend
+						that will appear is a random
+						roll of number_dice dice each
+						with number_side sides;
+						additional conditions in
+						place_friends() may reduce that
+						number */
+	unsigned int number_side;	/**< The number of this type of friend
+						that will appear is a random
+						roll of number_dice dice each
+						with number_side sides;
+						additional conditions in
+						place_friends() may reduce that
+						number */
 };
 
 /**
@@ -266,21 +314,45 @@ struct monster_friends {
  */
 struct monster_friends_base {
 	struct monster_friends_base *next;
-	struct monster_base *base;
-	enum monster_group_role role;
-	unsigned int percent_chance;
-	unsigned int number_dice;
-	unsigned int number_side;
+	struct monster_base *base;	/**< The monster base that the friend
+						has */
+	enum monster_group_role role;	/**< The role this friend plays in the
+						group */
+	unsigned int percent_chance;	/**< Chance this friend appears
+						alongside the monster who has
+						it as a friend; note that
+						susequent tests can reject
+						this friend after that initial
+						dice roll */
+	unsigned int number_dice;	/**< The number of this type of friend
+						that will appear is a random
+						roll of number_dice dice each
+						with number_side sides;
+						additional conditions in
+						place_friends() may reduce that
+						number */
+	unsigned int number_side; 	/**< The number of this type of friend
+						that will appear is a random
+						roll of number_dice dice each
+						with number_side sides;
+						additional conditions in
+						place_friends() may reduce that
+						number */
 };
 
 /**
  * Monster group info
  */
 struct monster_group_info {
-	int index;
+	int index;			/**< The index for the group in the
+						cave's monster_groups array */
 	enum monster_group_role role;
 };
 
+/**
+ * Array indices with a terminating array size element for struct monster's
+ * group_info field
+ */
 enum monster_group_type {
 	PRIMARY_GROUP,
 	SUMMON_GROUP,
@@ -288,7 +360,7 @@ enum monster_group_type {
 };
 
 /**
- * How monsters mimic
+ * Linked list entry for types of objects a monster may mimic
  */
 struct monster_mimic {
 	struct monster_mimic *next;
@@ -296,19 +368,31 @@ struct monster_mimic {
 };
 
 /**
- * Different shapes a monster can take
+ * Linked list entry for shapes that a monster can temporarily transform into
  */
 struct monster_shape {
 	struct monster_shape *next;
-	char *name;
-	struct monster_race *race;
-	struct monster_base *base;
+	char *name;			/**< Used transiently during
+						initialization and is NULL
+						after that; during
+						initialization it is the name
+						of the monster base or monster
+						race of the shape */
+	struct monster_race *race;	/**< Points to the monster race of the
+						shape; if not NULL, base will
+						be NULL */
+	struct monster_base *base;	/**< Points to the monster base which
+						the shape must have; if not
+						NULL, race will be NULL */
 };
 
 /**
  * Monster "race" information
  *
  * Note that "d_attr" and "d_char" are used for MORE than "visual" stuff.
+ * Monster generation, see mon_restrict() and get_vault_monsters(), use
+ * "d_char" as does banishment, see effect_handler_BANISH().  Pits that
+ * select monsters by color look at "d_attr", see mon_pit_hook().
  *
  * Note that "cur_num" (and "max_num") represent the number of monsters
  * of the given race currently present (and allowed).  "cur_num" only accounts
@@ -328,54 +412,70 @@ struct monster_shape {
 struct monster_race {
 	struct monster_race *next;
 
-	unsigned int ridx;
+	unsigned int ridx;		/**< Index of this race in the r_info
+						array */
 
-	char *name;
-	char *text;
-	char *plural;			/* Optional pluralized name */
+	char *name;			/**< Name of the race; saving and
+						retrieving monsters of this
+						race from the save file uses
+						this name */
+	char *text;			/**< Description for monster lore */
+	char *plural;			/**< Optional pluralized name */
 
-	struct monster_base *base;
-	
-	int avg_hp;				/* Average HP for this creature */
+	struct monster_base *base;	/**< Pointer to the base from which
+						this race inherits properties */
 
-	int ac;					/* Armour Class */
+	int avg_hp;			/**< Average HP for this creature */
 
-	int sleep;				/* Inactive counter (base) */
-	int hearing;			/* Monster sense of hearing (1-100, standard 20) */
-	int smell;				/* Monster sense of smell (0-50, standard 20) */
-	int speed;				/* Speed (normally 110) */
-	int light;				/* Light intensity */
+	int ac;				/**< Armour Class */
 
-	int mexp;				/* Exp value for kill */
+	int sleep;			/**< Inactive counter (base) */
+	int hearing;			/**< Monster sense of hearing (1-100, standard 20) */
+	int smell;			/**< Monster sense of smell (0-50, standard 20) */
+	int speed;			/**< Speed (normally 110) */
+	int light;			/**< Light intensity */
 
-	int freq_innate;		/* Innate spell frequency */
-	int freq_spell;			/* Other spell frequency */
-	int spell_power;		/* Power of spells */
+	int mexp;			/**< Exp value for kill */
 
-	bitflag flags[RF_SIZE];         /* Flags */
-	bitflag spell_flags[RSF_SIZE];  /* Spell flags */
+	int freq_innate;		/**< Innate spell frequency */
+	int freq_spell;			/**< Other spell frequency */
+	int spell_power;		/**< Power of spells */
 
-	struct monster_blow *blow; /* Melee blows */
+	bitflag flags[RF_SIZE];         /**< Flags */
+	bitflag spell_flags[RSF_SIZE];  /**< Spell flags */
 
-	int level;				/* Level of creature */
-	int rarity;				/* Rarity of creature */
+	struct monster_blow *blow;	/**< Melee blows */
 
-	uint8_t d_attr;			/* Default monster attribute */
-	wchar_t d_char;			/* Default monster character */
+	int level;			/**< Level of creature */
+	int rarity;			/**< Rarity of creature */
 
-	uint8_t max_num;		/* Maximum population allowed */
-	int cur_num;			/* Current monster population */
+	uint8_t d_attr;			/**< Default monster attribute */
+	wchar_t d_char;			/**< Default monster character */
+
+	uint8_t max_num;		/**< Maximum population allowed */
+	int cur_num;			/**< Current monster population */
 
 	struct monster_altmsg *spell_msgs;
-	struct monster_drop *drops;
+					/**< Linked list of alternate messages
+						to override the generic ones */
+	struct monster_drop *drops;	/**< Linked list of specific drops */
 
 	struct monster_friends *friends;
+					/**< Linked list of friends which have
+						specific races */
 	struct monster_friends_base *friends_base;
+					/**< Linked list of friends which are
+						only specified by the base */
 
 	struct monster_mimic *mimic_kinds;
+					/**< Linked list of object kinds a
+						monster of this type may
+						mimic */
 
-	struct monster_shape *shapes;
-	int num_shapes;
+	struct monster_shape *shapes;	/**< Linked list of shapes a monster
+						of this type can temporarily
+						transform into */
+	int num_shapes;			/**< The number of entries in shapes */
 };
 
 /**
@@ -397,47 +497,68 @@ struct monster_learned_player {
  * of objects (if any) being carried by the monster (see above).
  */
 struct monster {
-	struct monster_race *race;		/* Monster's (current) race */
-	struct monster_race *original_race;	/* Changed monster's original race */
-	int midx;
+	struct monster_race *race;		/**< Monster's (current) race */
+	struct monster_race *original_race;	/**< Changed monster's original race */
+	int midx;				/**< Index in the cave's
+							monsters array */
 
-	struct loc grid;			/* Location on map */
+	struct loc grid;			/**< Location on map */
 
-	int16_t hp;				/* Current Hit points */
-	int16_t maxhp;				/* Max Hit points */
+	int16_t hp;				/**< Current Hit points */
+	int16_t maxhp;				/**< Max Hit points */
 
-	int16_t m_timed[MON_TMD_MAX];		/* Timed monster status effects */
+	int16_t m_timed[MON_TMD_MAX];		/**< Timed monster status effects */
 
-	uint8_t mspeed;				/* Monster "speed" */
-	uint8_t energy;				/* Monster "energy" */
+	uint8_t mspeed;				/**< Monster "speed" */
+	uint8_t energy;				/**< Monster "energy" */
 
-	uint8_t cdis;				/* Current dis from player */
+	uint8_t cdis;				/**< Current distance from player */
 
-	bitflag mflag[MFLAG_SIZE];		/* Temporary monster flags */
+	bitflag mflag[MFLAG_SIZE];		/**< Temporary monster flags */
 
-	struct object *mimicked_obj;		/* Object this monster is mimicking */
-	struct object *held_obj;		/* Object being held (if any) */
+	struct object *mimicked_obj;		/**< Object this monster is mimicking */
+	struct object *held_obj;		/**< Linked list of objects being held (if any) */
 
-	uint8_t attr;  				/* attr last used for drawing monster */
+	uint8_t attr;  				/**< Color index last used for drawing monster */
 
 	struct monster_learned_player known_pstate;
-						/* Known player state */
+						/**< Known player state */
 
-	struct target target;			/* Monster target */
+	struct target target;			/**< Monster target */
 
-	struct monster_group_info group_info[GROUP_MAX];/* Monster group details */
-	struct heatmap heatmap;			/* Monster location heatmap */
+	struct monster_group_info group_info[GROUP_MAX];
+						/**< Monster group details */
+	struct heatmap heatmap;			/**< Monster location heatmap */
 
-	uint8_t min_range;			/* What is the closest we want to be? */
-	uint8_t best_range;			/* How close do we want to be? */
+	uint8_t min_range;			/**< What is the closest we want to be? */
+	uint8_t best_range;			/**< How close do we want to be? */
 };
 
-/** Variables **/
-
+/**
+ * Array with z_info->mp_max elements; pain_messages[i] holds the messages
+ * that a monster would use if its base was configured with a "pain:i" directive
+ * in monster_base.txt; configured by pain.txt
+ */
 extern struct monster_pain *pain_messages;
+/**
+ * Linked list of possible monster spells; configured by monster_spell.txt
+ */
 extern struct monster_spell *monster_spells;
+/**
+ * Linked list of monster bases; configured by monster_base.txt.
+ */
 extern struct monster_base *rb_info;
+/**
+ * Array with z_info->r_max entries holding the types of monsters in the same
+ * order as they are configured in monster.txt.
+ */
 extern struct monster_race *r_info;
+/**
+ * Points to the race of the monster casting a spell or being queried for
+ * its spell-casting abilities; used in effect_value_base_spell_power() to
+ * evaluate the monster's spell casting power in expressions that use
+ * SPELL_POWER
+ */
 extern const struct monster_race *ref_race;
 
 #endif /* !MONSTER_MONSTER_H */

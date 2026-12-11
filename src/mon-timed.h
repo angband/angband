@@ -20,18 +20,51 @@
 #define MONSTER_TIMED_H
 
 /**
- * Monster timed effect constants
+ * Constant related to a monster timed effect:  1 in STUN_MISS_CHANGE of
+ * missing turn when stunned
  */
-#define STUN_MISS_CHANCE		10  /* 1 in __ chance of missing turn when stunned */
-#define STUN_HIT_REDUCTION		25  /* Percentage reduction in accuracy for combat */
-#define STUN_DAM_REDUCTION		25  /* Percentage reduction in damage */
-
-#define CONF_ERRATIC_CHANCE		30  /* Percentage chance of erratic movement when confused */
-#define CONF_HIT_REDUCTION		20  /* Percentage reduction in accuracy for spells */
-#define CONF_RANDOM_CHANCE		40  /* Percentage chance of an aimed spell going in random direction */
+#define STUN_MISS_CHANCE	10
+/**
+ * Constant related to a monster timed effect:  percentage reduction in
+ * accuracy for combat when stunned
+ */
+#define STUN_HIT_REDUCTION	25
+/**
+ * Constant related to a monster timed effect:  percentage reduction in
+ * melee damage when stunned
+ */
+#define STUN_DAM_REDUCTION	25
+/**
+ * Constant related to a monster timed effect:  percentage chance of erratic
+ * movement for each "level" in the confusion meter; the number of "levels"
+ * is the confusion meter value divided by MAX(maximum confusion meter value
+ * / 5, 1) with the result rounded up if there is any remainder; the reduction
+ * compounds so, if the monster had no chance of staggering without confusion
+ * and CONF_ERRATIC_CHANGE is 30,  one "level" of confusion would give a 30%
+ * chance of stagger, two "levels" of confusion would give a 51% chance of
+ * stagger, and three "levels" of confustion would give a 66% chance of stagger
+ */
+#define CONF_ERRATIC_CHANCE	30
+/**
+ * Constant related to a monster timed effect: percentage reduction in
+ * accuracy for spells
+ */
+#define CONF_HIT_REDUCTION	20
+/**
+ * Constant related to a monster timed effect:  percent chance of aimed spell
+ * going in random direction for each "level" in the confusion meter; the
+ * number of "levels" is the confusion meter value divided by MAX(maximum
+ * confusion meter value / 5, 1) with the result rounded up if there is any
+ * remainder; the chance compounds so, if CONF_RANDOM_CHANGE is 40, one "level"
+ * of confusion would give a 40% chance of firing the spell in a random
+ * direction, two "levels" of confusion would give a 64% chance of firing the
+ * spell in a random direction, and three "levels" of confusion would give a
+ * 79% of firing the the spell in a random direction.
+ */
+#define CONF_RANDOM_CHANCE	40
 
 /**
- * Monster Timed Effects
+ * Monster timed effect indices
  */
 enum {
 	#define MON_TMD(a, b, c, d, e, f, g, h) MON_TMD_##a,
@@ -40,14 +73,22 @@ enum {
 };
 
 /**
- * Flags for the monster timed functions
+ * Bit flag for flag argument to mon_inc_timed(), mon_dec_timed(), and
+ * mon_clear_timed():  give notification
  */
-#define MON_TMD_FLG_NOTIFY		0x01 /* Give notification */
+#define MON_TMD_FLG_NOTIFY	0x01
 /* 0x02 */
-#define MON_TMD_FLG_NOMESSAGE	0x04 /* Never show a message */
-#define MON_TMD_FLG_NOFAIL		0x08 /* Never fail */
+/**
+ * Bit flag for flag argument to mon_inc_timed(), mon_dec_timed(), and
+ * mon_clear_timed():  never show message
+ */
+#define MON_TMD_FLG_NOMESSAGE	0x04
+/**
+ * Bit flag for flag argument to mon_inc_timed(), mon_dec_timed(), and
+ * mon_clear_timed():  never fail
+ */
+#define MON_TMD_FLG_NOFAIL	0x08
 
-/** Functions **/
 int mon_timed_name_to_idx(const char *name);
 bool mon_inc_timed(struct monster *mon, int effect_type, int timer, int flag);
 bool mon_dec_timed(struct monster *mon, int effect_type, int timer, int flag);
