@@ -22,29 +22,59 @@
 #include "monster.h"
 
 /**
- * Bit flags for the "monster_desc" function
+ * Bit flag for monster_desc()'s mode argument:  "it" or "the kobold"
  */
-#define MDESC_DEFAULT   0x00    /* "it" or "the kobold" */
-#define MDESC_OBJE      0x01    /* Objective (or Reflexive) */
-#define MDESC_POSS      0x02    /* Possessive (or Reflexive) */
-#define MDESC_IND_HID   0x04    /* Indefinites for hidden monsters */
-#define MDESC_IND_VIS   0x08    /* Indefinites for visible monsters */
-#define MDESC_PRO_HID   0x10    /* Pronominalize hidden monsters */
-#define MDESC_PRO_VIS   0x20    /* Pronominalize visible monsters */ 
-#define MDESC_HIDE      0x40    /* Assume the monster is hidden */
-#define MDESC_SHOW      0x80    /* Assume the monster is visible */
+#define MDESC_DEFAULT   0x00
+/**
+ * Bit flag for monster_desc()'s mode argument:  objective (or reflexive)
+ */
+#define MDESC_OBJE      0x01
+/**
+ * Bit flag for monster_desc()'s mode argument:  possessive (or reflexive)
+ */
+#define MDESC_POSS      0x02
+/**
+ * Bit flag for monster_desc()'s mode argument:  indefinite for hidden monster
+ */
+#define MDESC_IND_HID   0x04
+/**
+ * Bit flag for monster_desc()'s mode argument:  indefinite for visible monster
+ */
+#define MDESC_IND_VIS   0x08
+/**
+ * Bit flag for monster_desc()'s mode argument:  use pronoun for hidden monster
+ */
+#define MDESC_PRO_HID   0x10
+/**
+ * Bit flag for monster_desc()'s mode argument:  use pronoun for visible monster
+ */
+#define MDESC_PRO_VIS   0x20
+/**
+ * Bit flag for monster_desc()'s mode argument:  assume the monster is hidden
+ */
+#define MDESC_HIDE      0x40
+/**
+ * Bit flag for monster_desc()'s mode argument:  assume the monster is visible
+ */
+#define MDESC_SHOW      0x80
+/**
+ * Bit flag for monster_desc()'s mode argument:  capitalise
+ */
 #define MDESC_CAPITAL   0x100   /* Capitalise */
-#define MDESC_COMMA     0x200   /* If the name includes an unterminated phrase,
-					"Wormtongue, Agent of Saruman" as an
-					example, add a comma after the name */
+/**
+ * Bit flag for monster_desc()'s mode argument:  if the name includes an
+ * unterminated phrase, "Wormtongue, Agent of Saruman" as an example, add
+ * a comma after the name
+ */
+#define MDESC_COMMA     0x200
 
-/* "someone", "something", or "the kobold" at the start of a message */
+/** "someone", "something", or "the kobold" at the start of a message */
 #define MDESC_STANDARD  (MDESC_CAPITAL | MDESC_IND_HID | MDESC_PRO_HID | MDESC_COMMA)
 
-/* "someone", "something", or "the kobold" as the target of an attack */
+/** "someone", "something", or "the kobold" as the target of an attack */
 #define MDESC_TARG  (MDESC_OBJE | MDESC_IND_HID | MDESC_PRO_HID)
 
- /* Reveal the full, indefinite name of a monster */
+/** Reveal the full, indefinite name of a monster */
 #define MDESC_DIED_FROM (MDESC_SHOW | MDESC_IND_VIS)
 
 void plural_aux(char *name, size_t max);
