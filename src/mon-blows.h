@@ -97,7 +97,6 @@ struct blow_effect {
 						immunity */
 	int power;			/**< Modifies the to-hit chance of the
 						blow */
-	int eval;
 	char *desc;			/**< Description the of effect for lore:
 						appears, with "to " prepended
 						to it, after the description
