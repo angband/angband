@@ -2895,6 +2895,7 @@ static int compare_nsrect_yorigin_greater(const void *ap, const void *bp)
 		     nsctx:(NSGraphicsContext*)nsctx ctx:(CGContextRef)ctx
 		 grafWidth:(int)graf_width grafHeight:(int)graf_height
 	       overdrawRow:(int)overdraw_row overdrawMax:(int)overdraw_max
+		 fillIndex:(int*)p_alast
 {
     /* Save the compositing mode since it is modified below. */
     NSCompositingOperation op = nsctx.compositingOperation;
@@ -2985,11 +2986,21 @@ static int compare_nsrect_yorigin_greater(const void *ap, const void *bp)
 	}
 
 	/*
-	 * Draw the background.  For a double-height tile, this is only the
-	 * the lower half.
+	 * Fill first then draw the background.  For a double-height tile,
+	 * this is only the the lower half.  Filling would not be necessary
+	 * if all background tiles are completely opaque (would then switch to
+	 * NSCompositeCopy for drawing the background), but at least some
+	 * are not (the feat:NONE tiles in Gervais', Nomad's and Shockbolt's
+	 * tile sets are completely transparent).
 	 */
+	if (*p_alast != COLOUR_DARK) {
+	    *p_alast = COLOUR_DARK;
+	    set_color_for_index(*p_alast);
+	}
+	NSRectFill(destinationRect);
 	draw_image_tile(
-	    nsctx, ctx, pict_image, bckRect, destinationRect, NSCompositeCopy);
+	    nsctx, ctx, pict_image, bckRect, destinationRect,
+	    NSCompositeSourceOver);
 	if (dbl_height_bck && is_first_piece) {
 	    /* Combine upper half with previously drawn row. */
 	    if (simple_upper) {
@@ -3327,7 +3338,8 @@ static int compare_nsrect_yorigin_greater(const void *ap, const void *bp)
 		    [self renderTileRunInRow:irow col0:icol col1:jcol
 			  nsctx:nsctx ctx:ctx
 			  grafWidth:graf_width grafHeight:graf_height
-			  overdrawRow:overdraw_row overdrawMax:overdraw_max];
+			  overdrawRow:overdraw_row overdrawMax:overdraw_max
+			  fillIndex:&alast];
 		    icol = jcol;
 		} else {
 		    /*
