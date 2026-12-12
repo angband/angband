@@ -68,7 +68,7 @@
 #include "trap.h"
 #include "ui-entry.h"
 #include "ui-entry-init.h"
-#include "ui-visuals.h"
+#include "visuals.h"
 
 bool play_again = false;
 
@@ -4516,7 +4516,7 @@ extern struct init_module options_module;
 static struct init_module *modules[] = {
 	&z_quark_module,
 	&messages_module,
-	&ui_visuals_module, /* This needs to load before monsters and objects. */
+	&visuals_module, /* This needs to load before monsters and objects. */
 	&arrays_module,
 	&player_module,
 	&generate_module,

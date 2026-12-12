@@ -615,6 +615,9 @@
     <ClCompile Include="src\ui-wizard.c">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\visuals.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\wiz-debug.c">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -691,9 +694,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\ui-equip-cmp.c">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ui-visuals.c">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\player-properties.c">
@@ -1307,10 +1307,10 @@
     <ClInclude Include="src\ui-term.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\ui-visuals.h">
+    <ClInclude Include="src\ui-wizard.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\ui-wizard.h">
+    <ClInclude Include="src\visuals.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\wizard.h">
