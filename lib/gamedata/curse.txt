@@ -4,10 +4,10 @@
 # type: valid object base
 # weight: adjustment amount or scale factor (implicitly divided by 100)
 # combat: to_hit : to_dam : to_ac
-# effect: random effect : ? parameter : ? parameter : ? parameter
+# effect: randomly triggered effect : ? parameter : ? parameter : ? parameter
 # dice:dice string
 # expr:dice expression
-# time: average frequency of random effect
+# time: random expression for the time between randomly triggered effects
 # flags: flag | flag | etc.
 # values: label[value] | label[value] | etc.
 # msg: text
@@ -43,27 +43,37 @@
 # 'combat' sets the adjustments to to-hit, to-damage, and AC for a cursed
 # object.  If not supplied, the adjustments are all zero.
 
-# 'effect' sets the name of the effect that'll randomly trigger on the cursed
-# object.  The fields are the name of the effect (from src/list-effects.h),
-# the subtype which is either an index or a name (look at effect_subtype()
-# in src/effects.c for more information), the radius, and the other parameter.
-# The effect name is required.  The others are optional, and the trailing ones
-# that are unused can be omitted.
+# 'effect' sets an effect that will randomly trigger on the cursed object.
+# The fields are the name of the effect (from src/list-effects.h), the subtype
+# which is either an index or a name (look at effect_subtype() in src/effects.c
+# for more information), the radius, and the other parameter.  The effect name
+# is required.  The others are optional, and the trailing ones that are unused
+# can be omitted.  If you specify a randomly triggered effect for a curse,
+# specify a timeout with "time:" that is always greater than zero.  If you
+# specify multiple effects for a curse, they will all happen at the same time
+# and will be executed in the order they appear in this file.
 
-# 'dice' provides a random value to be used by the effect (for damage, healing,
-# duration, ...).
+# 'dice' provides a random value to be used by the most recent effect (for
+# damage, healing, duration, ...).
 
-# 'expr' provides an expression for use in the dice value for the effect.
-# It consists of a code letter (eg B) for the expression, a base function to
-# use (for example PLAYER_LEVEL), and a sequence of operations to perform on
-# that base.
+# 'expr' provides an expression for use in the dice value for the most recent
+# effect.  It consists of a code letter (eg B) for the expression, a base
+# function to use (for example PLAYER_LEVEL), and a sequence of operations to
+# perform on that base.
 
-# 'msg' sets the text to display when the curse effect triggers.  If there
-# multiple 'msg' lines for a curse, they'll be concatenated.
+# 'msg' sets the text to display when the randomly triggered effect happens.
+# If there are multiple 'msg' lines for a curse, they'll be concatenated.
 
-# 'time' sets a random expression.  Each time the curse effect happens, that
-# expression will be reevaluated to determine the number of turns until the
-# next time the curse effect will happen.
+# 'time' sets a random expression.  When the curse is first applied to an
+# object or when the randomly triggered curse effect happens, that expression
+# will be evaluated.  The result is the number of turns the item has to be worn
+# before the effect randomly triggers.  Taking an item off does not reset the
+# counter.  Random expressions that can evaluate to be less than zero or
+# greater than 65535 will be rejected and stop the game's initialization with
+# an error.  If the curse does not have a randomly triggered effect, either do
+# not specify "time:" for the curse or use "time:0".  If the curse does have
+# a randomly triggered effect, specify "time:" for the curse with an expression
+# which, when evaluated, is always greater than zero.
 
 # 'flags' is for the flags that the cursed object will have.  Those flags can
 # either be object flags (as found in src/list-object-flags.h) or element

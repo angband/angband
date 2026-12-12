@@ -1295,6 +1295,21 @@ static enum parser_error parse_curse_time(struct parser *p) {
 		return PARSE_ERROR_MISSING_RECORD_HEADER;
 	}
 	curse->obj->time = parser_getrand(p, "time");
+	/*
+	 * Reject if any of the range of the timeout values cannot be
+	 * accurately represented in an unsigned 16-bit integer:  that is
+	 * how a cursed item's timeout is recorded in the save file.
+	 */
+	if (randcalc(curse->obj->time, 0, MINIMISE) < 0) {
+		plog_fmt("The timeout for the curse, '%s', can generate values "
+			"less than zero.", curse->name);
+		return PARSE_ERROR_OUT_OF_BOUNDS;
+	}
+	if (randcalc(curse->obj->time, 0, MAXIMISE) > 65535) {
+		plog_fmt("The timeout for the curse, '%s', can generate values "
+			"greater than 65535.", curse->name);
+		return PARSE_ERROR_OUT_OF_BOUNDS;
+	}
 	return PARSE_ERROR_NONE;
 }
 
@@ -1397,6 +1412,38 @@ static errr finish_parse_curse(struct parser *p) {
 				" a negative weight adjustment", curse->name);
 			if (result == PARSE_ERROR_NONE) {
 				result = PARSE_ERROR_INVALID_VALUE;
+			}
+		}
+		/*
+		 * A curse with a timeout range that does not include a positive
+		 * value means that any effect it has will never trigger.  A
+		 * timeout range that includes zero means that any effect the
+		 * curse has can trigger but it could fall into a state where
+		 * the curse will never trigger again.  A curse with no effect
+		 * that has a timeout range which includes positive values can
+		 * cause a worn item with that curse to trigger a bad effect
+		 * message during play.
+		 */
+		if (curse->obj->effect) {
+			if (randcalc(curse->obj->time, 0, MAXIMISE) <= 0) {
+				plog_fmt("The curse, '%s', has a randomly "
+					"triggering effect which will never "
+					"happen because the timeout is "
+					"never positive.", curse->name);
+			} else if (randcalc(curse->obj->time, 0,
+					MINIMISE) <= 0) {
+				plog_fmt("The curse, '%s', has a randomly "
+					"triggering effect that may happen "
+					"and then never happen again because "
+					"the timeout can be zero.",
+					curse->name);
+			}
+		} else {
+			if (randcalc(curse->obj->time, 0, MAXIMISE) > 0) {
+				plog_fmt("The curse, '%s', does not have a "
+					"randomly triggering effect but has "
+					"a timeout that can be positive.",
+					curse->name);
 			}
 		}
 		if (count <= z_info->curse_max) {
