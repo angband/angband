@@ -906,7 +906,7 @@ GF:SOUND:static:0x99:0x93
 ##### Monster attr/char definitions #####
 
 
-monster:<player>:0x92:0x80
+monster:<player>:0x9B:0x80
 monster:Filthy street urchin:0xB1:0x94
 monster:Scrawny cat:0xA5:0x96
 monster:Scruffy little dog:0xA1:0x92
