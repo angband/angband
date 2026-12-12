@@ -188,7 +188,7 @@ static void get_tile_multipliers_from_fraction(const graphics_mode *gm,
     *tile_mult_w = MAX(1, MIN(255, *tile_mult_w));
     *tile_mult_h = (int) floor((frac * gm->cell_height)
         / (cellh * 1000.0) + 0.5);
-    *tile_mult_h = MAX(1, MIN(255, *tile_mult_w));
+    *tile_mult_h = MAX(1, MIN(255, *tile_mult_h));
 }
 
 static int get_tile_fraction_from_size(const graphics_mode *gm,
