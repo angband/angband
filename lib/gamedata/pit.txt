@@ -342,7 +342,9 @@ obj-rarity:0
 mon-base:ainu
 
 
-# New chosen monster types, not necessarily for pits and not used yet
+# The types below use "room:3" so they will not appear in pits or nests.  A
+# room of chambers, lair level (for the cavern portion), or a gauntlet level
+# (for the labyrinth porion) may use these as well as those defined above.
 
 name:Insects
 room:3
