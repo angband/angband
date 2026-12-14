@@ -2537,7 +2537,9 @@ static void calc_cave_distances(int **cave_dist)
  * Generate several pits and collect statistics about the type of inhabitants.
  *
  * \param nsim Is the number of pits to generate at each depth.
- * \param pittype Must be 1 (pit), 2 (nest), or 3 (other).
+ * \param pittype Is the type of entries to select.  Values used elsewhere
+ * are 0 (any), 1 (pit), or 2 (nest).  Allow others to facilitate testing out
+ * modifications to pit.txt.
  * \param depth_min Is the minimum depth to use for the simulations.
  * \param depth_max Is the maximum depth to use for the simulations.
  *
@@ -2563,6 +2565,10 @@ void pit_stats(int nsim, int pittype, int depth_min, int depth_max)
 	}
 
 	switch (pittype) {
+	case 0:
+		file_part = "pit_any_stat.txt";
+		break;
+
 	case 1:
 		file_part = "pit_pit_stat.txt";
 		break;
@@ -2571,12 +2577,9 @@ void pit_stats(int nsim, int pittype, int depth_min, int depth_max)
 		file_part = "pit_nest_stat.txt";
 		break;
 
-	case 3:
+	default:
 		file_part = "pit_other_stat.txt";
 		break;
-
-	default:
-		file_part = NULL;
 	}
 
 	if (file_part) {
@@ -2640,7 +2643,12 @@ void pit_stats(int nsim, int pittype, int depth_min, int depth_max)
 				int offset, dist;
 				const struct pit_profile *pit = &pit_info[i];
 
-				if (!pit->name || pit->room_type != pittype) {
+				/*
+				 * Use the equivalent of the test that
+				 * set_pit_type() uses.
+				 */
+				if (pittype && (!pit->name
+						|| pit->room_type != pittype)) {
 					continue;
 				}
 

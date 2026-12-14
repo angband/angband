@@ -671,8 +671,9 @@ void do_cmd_wiz_collect_obj_mon_stats(struct command *cmd)
  * used (CMD_WIZ_COLLECT_PIT_STATS).  Can take the number of simulations from
  * the argument, "quantity", of type number in cmd.  Can take the depth to use
  * for the simulations from the argument, "depth", of type number in cmd.  Can
- * take the type of pit (pit (1), nest (2), or other (3)) from the argument,
- * "choice", of type choice in cmd.
+ * take the type of pit (any (0), pit (1), or nest (2); allow others as well
+ * to make it easy to test modifications) from the argument, "choice", of type
+ * choice in cmd.
  */
 void do_cmd_wiz_collect_pit_stats(struct command *cmd)
 {
@@ -695,9 +696,9 @@ void do_cmd_wiz_collect_pit_stats(struct command *cmd)
 		/* Set default. */
 		strnfmt(s, sizeof(s), "%d", 1);
 
-		if (!get_string("Pit type (1-3): ", s, sizeof(s))) return;
-		if (!get_int_from_string(s, &pittype) || pittype < 1 ||
-			pittype > 3) return;
+		if (!get_string("Pit type (0 any; 1 pit; 2 nest): ", s,
+			sizeof(s))) return;
+		if (!get_int_from_string(s, &pittype)) return;
 		cmd_set_arg_choice(cmd, "choice", pittype);
 	}
 
