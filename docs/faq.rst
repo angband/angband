@@ -13,7 +13,7 @@ Issues and problems
 How do I report a bug?
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Post on the `Angband forum`_.
+Open an issue on the `GitHub issues`_ page, or post on the `Angband forum`_.
 
 Bug reports should include:
 
@@ -49,7 +49,7 @@ On Linux, the required font is typically provided as ``10x20.pcf.gz``. If your d
 
 Depending on the distribution and configuration, installing these packages may not be sufficient if X11 is not configured to search the installed font paths.
 
-If none of the above works, please check the forums for distribution-specific advice or post a question including your OS, distribution, and Angband version.
+If none of the above works, please check the forums for distribution-specific advice, or open an issue on `GitHub issues`_ including your OS, distribution, and Angband version.
 
 Is there a way to disable that thing that pops up when you hit the enter key?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -89,10 +89,11 @@ Please see the :doc:`compiling section of the manual <hacking/compiling>`.
 How do I contribute to the game?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-You have two options:
+You have the following options:
 
-* Write your patch and submit it as a pull request on GitHub.
+* Write your patch and submit it as a pull request on GitHub_.
 * Post about it on the forum.
+* Open an issue on `GitHub issues`_  to discuss your planned changes.
 
 All contributions are accepted as dual-licenced with both the Angband and GPLv2 licences.
 
@@ -104,5 +105,6 @@ Non-code activities are different. Documentation can be written on the wiki, or 
 
 
 .. _GitHub: https://github.com/angband/angband/
+.. _GitHub issues: https://github.com/angband/angband/issues
 .. _Angband forum: https://angband.live/forums/
 .. _Vanilla section: https://angband.live/forums/forum/angband/vanilla
