@@ -5306,7 +5306,7 @@ static NSString* get_lib_directory(void)
 	alert.messageText = @"MissingResources";
 	alert.informativeText = [NSString stringWithFormat:@"%@ %@",
 		@VERSION_NAME,
-		@"was unable to find required resources and must quit. Please report a bug on the Angband forums."];
+		@"was unable to find required resources and must quit. Please report a bug on GitHub or the Angband forums."];
 	[alert addButtonWithTitle:@"Quit"];
 	[alert runModal];
 	exit(0);
