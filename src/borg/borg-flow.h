@@ -1,6 +1,6 @@
 /**
  * \file borg-flow.h
- * \brief Declare the basic things needed for borg movement
+ * \brief Declare the basic things needed for borg movement (flow)
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim

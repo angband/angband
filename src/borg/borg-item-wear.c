@@ -1,6 +1,6 @@
 /**
  * \file borg-item-wear.c
- * \brief Wear items
+ * \brief Code for determining what the borg should wear
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim
