@@ -449,7 +449,6 @@ int16_t screen_save_depth;
  */
 void screen_save(void)
 {
-	player->upkeep->redraw |= PR_MAP;
 	redraw_stuff(player);
 	event_signal(EVENT_MESSAGE_FLUSH);
 	Term_save();
