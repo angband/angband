@@ -779,7 +779,8 @@ struct object *player_best_digger(struct player *p, bool forbid_stack)
 			p->body.slots[weapon_slot].obj = current_weapon;
 		}
 
-		if (score > best_score) {
+		if (score > best_score || (score == best_score
+				&& obj == current_weapon)) {
 			best = obj;
 			best_score = score;
 		}
