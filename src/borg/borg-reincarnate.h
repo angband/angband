@@ -1,6 +1,6 @@
 /**
  * \file borg-reincarnate.h
- * \brief Declarations for restarting the borg after it dies
+ * \brief Declarations for restarting the borg with new stats after it dies
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim

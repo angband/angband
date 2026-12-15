@@ -1,6 +1,6 @@
 /**
  * \file borg-fight-attack.c
- * \brief Find the best attack
+ * \brief Find and execute the best attack, if any
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim
