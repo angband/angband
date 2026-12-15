@@ -1,6 +1,6 @@
 /**
  * \file borg-flow-misc.c
- * \brief Misc movement (flow) routines
+ * \brief miscellaneous movement (flow) routines
  *
  * Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
  * Copyright (c) 2007-9 Andi Sidwell, Chris Carr, Ed Graham, Erik Osheim
