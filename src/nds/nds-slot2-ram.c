@@ -6,8 +6,8 @@
 
  Credits: Amadeus, Chishm, Cory1492, Lazy1, Pepsiman, Viruseb
 
-Dual licensed under the MIT (http://www.opensource.org/licenses/mit-license.php) 
-and GPLv2 (http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt) licenses. 
+Dual licensed under the MIT (https://opensource.org/license/mit)
+and GPLv2 (https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt) licenses.
 
 ***********************************/
 #include <nds.h>

@@ -1,6 +1,6 @@
 To build Angband using Microsoft's Visual Studio.
 
- 1. Download the source from the homepage at http://rephial.org or clone the
+ 1. Download the source from the homepage at https://rephial.org or clone the
     git repostitory at https://github.com/angband/angband.
 
  2. Make an empty win32 project in visual studio.

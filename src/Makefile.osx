@@ -34,8 +34,8 @@ CFLAGS = -g -I. $(WARNINGS) $(OPT) -DMACH_O_CARBON -DSOUND -DALLOW_BORG -DHAVE_M
 	-fno-stack-protector $(OSXVERSFLAGS) $(ARCHFLAGS)
 LIBS = -framework Cocoa
 # Fix for bug #1663: Set the deployment target via environment variable
-# for the final link command. See http://grauonline.de/wordpress/?p=71
-# or http://stackoverflow.com/questions/5509885/creating-app-for-old-mac-from-new-mac-machine
+# for the final link command. See https://grauonline.de/wordpress/?p=71
+# or https://stackoverflow.com/questions/5509885/creating-app-for-old-mac-from-new-mac-machine
 DEPLOYMENT_TARGET = MACOSX_DEPLOYMENT_TARGET=10.9
 
 # Import user prefs

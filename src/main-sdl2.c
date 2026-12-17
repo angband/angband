@@ -2229,7 +2229,7 @@ static void show_about(struct sdlpui_window *window, int x, int y)
 				SDLPUI_HOR_CENTER);
 		}
 		sdlpui_simple_info_add_label(window->infod,
-			"See http://www.rephial.org", SDLPUI_HOR_CENTER);
+			"See https://www.rephial.org", SDLPUI_HOR_CENTER);
 		sdlpui_simple_info_add_label(window->infod,
 			"Visit our forum at https://angband.live/forums/",
 			SDLPUI_HOR_CENTER);

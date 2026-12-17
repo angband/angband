@@ -4330,7 +4330,7 @@ static bool handle_keydown(WPARAM wParam, LPARAM lParam)
 	}
 #endif /* USE_SAVER */
 
-	/* for VK_ http://msdn.microsoft.com/en-us/library/dd375731(v=vs.85).aspx */
+	/* for VK_ https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes */
 	switch (wParam) {
 		case VK_F1: ch = KC_F1; break;
 		case VK_F2: ch = KC_F2; break;

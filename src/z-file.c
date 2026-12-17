@@ -1212,7 +1212,7 @@ bool file_put(ang_file *f, const char *buf)
 
 /*
  * The comp.lang.c FAQ recommends this pairing for varargs functions.
- * See <http://c-faq.com/varargs/handoff.html>
+ * See <https://c-faq.com/varargs/handoff.html>
  */
 
 /**
