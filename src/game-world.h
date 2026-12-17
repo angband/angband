@@ -21,11 +21,26 @@
 
 #include "cave.h"
 
+/**
+ * Linked list entry for a place in the world the player can visit
+ */
 struct level {
-	int depth;
-	char *name;
-	char *up;
-	char *down;
+	int depth;		/**< The depth, an integer in [0,
+					z_info->max_depth - 1], of this place;
+					for reliable operation of
+					level_by_depth(), this depth should
+					be different from the depth for any
+					other place */
+	char *name;		/**< The name of this place; for reliable
+					operation of level_by_name(), this
+					name should be different from the name
+					for any other place */
+	char *up;		/**< NULL or the name of the place whose depth
+					reached by going up one step from this
+					place */
+	char *down;		/**< NULL or the name of the place reached
+					by going down one step from this
+					place */
 	struct level *next;
 };
 
