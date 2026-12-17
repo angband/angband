@@ -679,100 +679,144 @@ int context_menu_object(struct object *obj)
 	/* 'I' is used for inspect in both keymaps. */
 	menu_dynamic_add_label(m, "Inspect", 'I', MENU_VALUE_INSPECT, labels);
 
-	if (obj_can_browse(obj)) {
-		if (obj_can_cast_from(obj) && player_can_cast(player, false))
-			ADD_LABEL("Cast", CMD_CAST, MN_ROW_VALID);
+	/*
+	 * While the inspect, ignore, eat, and pickup commands are allowed
+	 * while shapechanged (the last two can only access floor items), other
+	 * item manipulation commands are not.  Thus, exclude them from the
+	 * context menu.
+	 */
+	if (player_is_shapechanged(player)) {
+		if (!object_is_carried(player, obj)) {
+			menu_row_validity_t valid = (inven_carry_okay(obj))
+				? MN_ROW_VALID : MN_ROW_INVALID;
 
-		if (obj_can_study(obj) && player_can_study(player, false))
-			ADD_LABEL("Study", CMD_STUDY, MN_ROW_VALID);
-
-		if (player_can_read(player, false))
-			ADD_LABEL("Browse", CMD_BROWSE_SPELL, MN_ROW_VALID);
-	} else if (obj_is_useable(obj)) {
-		if (tval_is_wand(obj)) {
-			menu_row_validity_t valid = (obj_has_charges(obj)) ?
-				MN_ROW_VALID : MN_ROW_INVALID;
-			ADD_LABEL("Aim", CMD_USE_WAND, valid);
-		} else if (tval_is_rod(obj)) {
-			menu_row_validity_t valid = (obj_can_zap(obj)) ?
-				MN_ROW_VALID : MN_ROW_INVALID;
-			ADD_LABEL("Zap", CMD_USE_ROD, valid);
-		} else if (tval_is_staff(obj)) {
-			menu_row_validity_t valid = (obj_has_charges(obj)) ?
-				MN_ROW_VALID : MN_ROW_INVALID;
-			ADD_LABEL("Use", CMD_USE_STAFF, valid);
-		} else if (tval_is_scroll(obj)) {
-			menu_row_validity_t valid = (player_can_read(player, false)) ?
-				MN_ROW_VALID : MN_ROW_INVALID;
-			ADD_LABEL("Read", CMD_READ_SCROLL, valid);
-		} else if (tval_is_potion(obj)) {
-			ADD_LABEL("Quaff", CMD_QUAFF, MN_ROW_VALID);
-		} else if (tval_is_edible(obj)) {
-			ADD_LABEL("Eat", CMD_EAT, MN_ROW_VALID);
-		} else if (obj_is_activatable(obj)) {
-			menu_row_validity_t valid = (object_is_equipped(player->body, obj)
-										 && obj_can_activate(obj)) ?
-				MN_ROW_VALID : MN_ROW_INVALID;
-			ADD_LABEL("Activate", CMD_ACTIVATE, valid);
-		} else if (obj_can_fire(obj)) {
-			ADD_LABEL("Fire", CMD_FIRE, MN_ROW_VALID);
-		} else {
-			ADD_LABEL("Use", CMD_USE, MN_ROW_VALID);
-		}
-	}
-
-	if (obj_can_refill(obj))
-		ADD_LABEL("Refill", CMD_REFILL, MN_ROW_VALID);
-
-	if (object_is_equipped(player->body, obj) && obj_can_takeoff(obj)) {
-		ADD_LABEL("Take off", CMD_TAKEOFF, MN_ROW_VALID);
-	} else if (!object_is_equipped(player->body, obj) && obj_can_wear(obj)) {
-		ADD_LABEL("Equip", CMD_WIELD, MN_ROW_VALID);
-	}
-
-	if (object_is_carried(player, obj)) {
-		if (!square_isshop(cave, player->grid)) {
-			ADD_LABEL("Drop", CMD_DROP, MN_ROW_VALID);
-
-			if (obj->number > 1) {
-				/* 'D' is used for ignore in rogue keymap, so swap letters. */
-				cmdkey = (mode == KEYMAP_MODE_ORIG) ? 'D' : 'A';
-				menu_dynamic_add_label(m, "Drop All", cmdkey,
-									   MENU_VALUE_DROP_ALL, labels);
+			if (obj_is_useable(obj) && tval_is_edible(obj)) {
+				ADD_LABEL("Eat", CMD_EAT, MN_ROW_VALID);
 			}
-		} else if (square(cave, player->grid)->feat == FEAT_HOME) {
-			ADD_LABEL("Drop", CMD_DROP, MN_ROW_VALID);
-
-			if (obj->number > 1) {
-				/* 'D' is used for ignore in rogue keymap, so swap letters. */
-				cmdkey = (mode == KEYMAP_MODE_ORIG) ? 'D' : 'A';
-				menu_dynamic_add_label(m, "Drop All", cmdkey,
-									   MENU_VALUE_DROP_ALL, labels);
-			}
-		} else if (store_will_buy_tester(obj)) {
-			ADD_LABEL("Sell", CMD_DROP, MN_ROW_VALID);
+			ADD_LABEL("Pick up", CMD_PICKUP, valid);
 		}
 	} else {
-		menu_row_validity_t valid = (inven_carry_okay(obj)) ?
-			MN_ROW_VALID : MN_ROW_INVALID;
-		ADD_LABEL("Pick up", CMD_PICKUP, valid);
+		if (obj_can_browse(obj)) {
+			if (obj_can_cast_from(obj)
+					&& player_can_cast(player, false)) {
+				ADD_LABEL("Cast", CMD_CAST, MN_ROW_VALID);
+			}
+
+			if (obj_can_study(obj)
+					&& player_can_study(player, false)) {
+				ADD_LABEL("Study", CMD_STUDY, MN_ROW_VALID);
+			}
+
+			if (player_can_read(player, false)) {
+				ADD_LABEL("Browse", CMD_BROWSE_SPELL,
+					MN_ROW_VALID);
+			}
+		} else if (obj_is_useable(obj)) {
+			if (tval_is_wand(obj)) {
+				menu_row_validity_t valid =
+					(obj_has_charges(obj))
+					? MN_ROW_VALID : MN_ROW_INVALID;
+
+				ADD_LABEL("Aim", CMD_USE_WAND, valid);
+			} else if (tval_is_rod(obj)) {
+				menu_row_validity_t valid = (obj_can_zap(obj))
+					? MN_ROW_VALID : MN_ROW_INVALID;
+
+				ADD_LABEL("Zap", CMD_USE_ROD, valid);
+			} else if (tval_is_staff(obj)) {
+				menu_row_validity_t valid =
+					(obj_has_charges(obj))
+					? MN_ROW_VALID : MN_ROW_INVALID;
+
+				ADD_LABEL("Use", CMD_USE_STAFF, valid);
+			} else if (tval_is_scroll(obj)) {
+				menu_row_validity_t valid =
+					(player_can_read(player, false))
+					? MN_ROW_VALID : MN_ROW_INVALID;
+
+				ADD_LABEL("Read", CMD_READ_SCROLL, valid);
+			} else if (tval_is_potion(obj)) {
+				ADD_LABEL("Quaff", CMD_QUAFF, MN_ROW_VALID);
+			} else if (tval_is_edible(obj)) {
+				ADD_LABEL("Eat", CMD_EAT, MN_ROW_VALID);
+			} else if (obj_is_activatable(obj)) {
+				menu_row_validity_t valid =
+					(object_is_equipped(player->body, obj)
+					&& obj_can_activate(obj))
+					? MN_ROW_VALID : MN_ROW_INVALID;
+				ADD_LABEL("Activate", CMD_ACTIVATE, valid);
+			} else if (obj_can_fire(obj)) {
+				ADD_LABEL("Fire", CMD_FIRE, MN_ROW_VALID);
+			} else {
+				ADD_LABEL("Use", CMD_USE, MN_ROW_VALID);
+			}
+		}
+
+		if (obj_can_refill(obj)) {
+			ADD_LABEL("Refill", CMD_REFILL, MN_ROW_VALID);
+		}
+
+		if (object_is_equipped(player->body, obj)
+				&& obj_can_takeoff(obj)) {
+			ADD_LABEL("Take off", CMD_TAKEOFF, MN_ROW_VALID);
+		} else if (!object_is_equipped(player->body, obj)
+				&& obj_can_wear(obj)) {
+			ADD_LABEL("Equip", CMD_WIELD, MN_ROW_VALID);
+		}
+
+		if (object_is_carried(player, obj)) {
+			if (!square_isshop(cave, player->grid)) {
+				ADD_LABEL("Drop", CMD_DROP, MN_ROW_VALID);
+				if (obj->number > 1) {
+					/*
+					 * 'D' is used for ignore in rogue
+					 * keymap, so swap letters.
+					 */
+					cmdkey = (mode == KEYMAP_MODE_ORIG)
+						? 'D' : 'A';
+					menu_dynamic_add_label(m, "Drop All",
+						cmdkey, MENU_VALUE_DROP_ALL,
+						labels);
+				}
+			} else if (square(cave, player->grid)->feat
+					== FEAT_HOME) {
+				ADD_LABEL("Drop", CMD_DROP, MN_ROW_VALID);
+				if (obj->number > 1) {
+					/*
+					 * 'D' is used for ignore in rogue
+					 * keymap, so swap letters.
+					 */
+					cmdkey = (mode == KEYMAP_MODE_ORIG)
+						? 'D' : 'A';
+					menu_dynamic_add_label(m, "Drop All",
+						cmdkey, MENU_VALUE_DROP_ALL,
+						labels);
+				}
+			} else if (store_will_buy_tester(obj)) {
+				ADD_LABEL("Sell", CMD_DROP, MN_ROW_VALID);
+			}
+		} else {
+			menu_row_validity_t valid = (inven_carry_okay(obj))
+				? MN_ROW_VALID : MN_ROW_INVALID;
+			ADD_LABEL("Pick up", CMD_PICKUP, valid);
+		}
+
+		if (obj_can_throw(obj)) {
+			ADD_LABEL("Throw", CMD_THROW, MN_ROW_VALID);
+		}
+
+		ADD_LABEL("Inscribe", CMD_INSCRIBE, MN_ROW_VALID);
+
+		if (obj_has_inscrip(obj)) {
+			ADD_LABEL("Uninscribe", CMD_UNINSCRIBE, MN_ROW_VALID);
+		}
 	}
 
-	if (obj_can_throw(obj)) {
-		ADD_LABEL("Throw", CMD_THROW, MN_ROW_VALID);
-	}
+	ADD_LABEL((object_is_ignored(obj) ? "Unignore" : "Ignore"), CMD_IGNORE,
+		MN_ROW_VALID);
 
-	ADD_LABEL("Inscribe", CMD_INSCRIBE, MN_ROW_VALID);
-
-	if (obj_has_inscrip(obj))
-		ADD_LABEL("Uninscribe", CMD_UNINSCRIBE, MN_ROW_VALID);
-
-	ADD_LABEL( (object_is_ignored(obj) ? "Unignore" : "Ignore"), CMD_IGNORE,
-			   MN_ROW_VALID);
-
-	/* work out display region */
-	r.width = (int)menu_dynamic_longest_entry(m) + 3 + 2; /* +3 for tag,
-														   * 2 for pad */
+	/* work out display region; +3 for tag and + 2 for pad */
+	r.width = (int)menu_dynamic_longest_entry(m) + 3 + 2;
 	r.col = Term->wid - r.width - 1;
 	r.row = 1;
 	r.page_rows = m->count;
