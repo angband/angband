@@ -3,7 +3,7 @@ Copying and licence information
 ===============================
 
 Angband is free software; you can redistribute it and/or modify it under the
-terms of either the `GNU General Public License, version 2 <http://www.gnu.org/licenses/gpl-2.0.html>`_ as published by the Free Software Foundation, or the "Angband licence":
+terms of either the `GNU General Public License, version 2 <https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt>`_ as published by the Free Software Foundation, or the "Angband licence":
 
   Copyright (c) 1997 Ben Harrison, James E. Wilson, Robert A. Koeneke
 
@@ -17,13 +17,13 @@ With the following exceptions:
 
     The Simple DirectMedia Layer (SDL for short) is a cross-platform library designed to make it easy to write multi-media software, such as games and emulators.
 
-    The Simple DirectMedia Layer library source code is available from: http://www.libsdl.org/
+    The Simple DirectMedia Layer library source code is available from: https://www.libsdl.org/
 
-    This library is distributed under the terms of the GNU LGPL license: http://www.gnu.org/copyleft/lesser.html
+    This library is distributed under the terms of the GNU LGPL license: https://www.gnu.org/licenses/lgpl-3.0.html
 
 * Adam Bolt's (16x16) graphics may be redistributed and used for any purpose, with or without modification.
 
-* David Gervais' (32x32) graphics may be redistributed, modified, and used only under the terms of the `Creative Commons Attribution 3.0 <http://creativecommons.org/licenses/by/3.0/>`_ licence.
+* David Gervais' (32x32) graphics may be redistributed, modified, and used only under the terms of the `Creative Commons Attribution 3.0 <https://creativecommons.org/licenses/by/3.0/>`_ licence.
 
 * Shockbolt's (64x64) graphics are distributed under the following licence:
 
@@ -43,7 +43,7 @@ With the following exceptions:
 
   Currently some of the tiles in the 64x64.png tilesheet were resized from tiles made by David Gervais for the 32x32 set.
 
-* The sounds are licenced under the Creative Commons Attribution 4.0 licence.  They were created by Dubtrain <angband@dubtrain.com>. You can find them in Wave format at http://www.dubtrain.com/angband/.
+* The sounds are licenced under the Creative Commons Attribution 4.0 licence.  They were created by Dubtrain <angband@dubtrain.com>. You can find them in Wave format at https://www.dubtrain.com/angband/.
 
 * The font files are all by Leon Marrick and/or Sheldon Simms III and/or Nick McConnell, all of whom have agreed to their Angband work being released under the GPL.
 

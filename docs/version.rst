@@ -6,7 +6,7 @@ Angband has been maintained and developed by a succession of volunteers since
 it was written in the early 1990s. The current maintainer is backwardsEric.
 
 The current version is 4.2.6. Detailed information about this version and
-previous versions can be found at http://angband.github.io/angband.  Also additional
+previous versions can be found at https://angband.github.io/angband.  Also additional
 information can be found at the angband forums (https://angband.live/forums/).
 
 This file was last updated for Angband 3.1.2 and remains here mainly
@@ -159,7 +159,7 @@ properly to Ben Harrison's fractional speed system (Angband 2.7.0) or the
 addition of the other attack forms such as shards, sound, chaos, nexus and
 so on (even before Ben.)
 
-The Official Angband Home Page (http://rephial.org/) serves not only as the
+The Official Angband Home Page (https://rephial.org/) serves not only as the
 most up to date description of Angband, but also lists changes made between
 versions, and changes planned for upcoming versions, and lists various
 email addresses and web sites related to Angband.

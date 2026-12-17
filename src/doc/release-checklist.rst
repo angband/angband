@@ -84,27 +84,26 @@ Release:
 * What's loaded on angband.live
 * Debian (Magnate to build, test and push to mentors.debian.net)
 * Announce on
-   * http://rephial.org
+   * https://rephial.org
       * Check out the gh-pages in the repository locally.  Follow the
          instructions in README.md to update rephial.org for the new release.
    * https://angband.live/forums in Vanilla.
-   * http://www.roguebasin.com/
+   * https://www.roguebasin.com/
       * Use the "Announce new release" link under "New Roguelike Releases"
          to add an entry.  The format of the line used for 4.2.6's entry
          was "* <date> - [[Angband] <version number> [<link to specific release page on GitHub> released]"
       * Change the "Updated" entry in the box summarizing Angband at
          https://roguebasin.com/index.php/Angband .
-   * http://reddit.com
+   * https://reddit.com
       * Create a post in r/angband.
-   * http://en.wikipedia.org/wiki/Angband_(video_game)
+   * https://en.wikipedia.org/wiki/Angband_(video_game)
    * These have been used at some point in the past.  Nothing was done for
       them for 4.2.6:
       * rgra
-      * http://www.freshmeat.net/
-      * http://www.shacknews.com and its chat thread
-      * http://arstechnica.com and its gaming forum
-      * http://www.macupdate.com/info.php/id/15184/angband
-      * http://digg.com
-      * http://slashdot.org
-      * http://kottke.org
-      * http://xkcd.com and its forums
+      * https://www.shacknews.com and its chat thread
+      * https://arstechnica.com and its gaming forum
+      * https://www.macupdate.com/info.php/id/15184/angband
+      * https://digg.com
+      * https://slashdot.org
+      * https://kottke.org
+      * https://xkcd.com and its forums

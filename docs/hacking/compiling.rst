@@ -596,7 +596,7 @@ You may need to change the --build and --host options there to match your
 system.  MinGW installs commands like ``i686-w64-mingw32-gcc``. The value of
 --host should be that same command with the ``-gcc`` removed. Instead of i686
 you may see i686, amd64, etc. The value of --build should be the host you are
-building on (see http://www.gnu.org/savannah-checkouts/gnu/autoconf/manual/autoconf-2.68/html_node/Specifying-Target-Triplets.html#Specifying%20Names
+building on (see https://www.gnu.org/savannah-checkouts/gnu/autoconf/manual/autoconf-2.68/html_node/Specifying-Target-Triplets.html#Specifying%20Names
 for gory details of how these triplets are arrived at).  The ``make install``
 step only works with relatively recent versions.  For older ones, use this
 instead of the last step::

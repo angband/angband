@@ -374,7 +374,7 @@ Nomad
   8x16 tiles, loads of new room templates
 
 The UPX team (Markus Oberhumer and Laszlo Molnar) 
-  The UPX packer for executables http://upx.tsx.org/ is used to reduce the
+  The UPX packer for executables https://upx.github.io was used to reduce the
   size of the Windows and DOS binaries.
 
 qwerty 

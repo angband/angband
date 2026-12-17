@@ -232,7 +232,7 @@ A.1 Further reading
 -------------------
 
 Secure Programming for Linux and Unix HOWTO:
-http://dwheeler.com/secure-programs/
+https://dwheeler.com/secure-programs/
 
 Designing secure software
 http://www.sunworld.com/swol-04-1998/swol-04-security.html
@@ -247,7 +247,7 @@ Make your software behave: Learning the basics of buffer overflows
 http://www-4.ibm.com/software/developer/library/overflows/index.html
 
 Secure UNIX Programming FAQ
-http://www.whitefang.com/sup/secure-faq.html
+https://www.faqs.org/faqs/unix-faq/programmer/secure-programming/
 
 Format String Attacks
 http://www.guardent.com/docs/FormatString.PDF
@@ -256,14 +256,14 @@ How to find security holes
 http://www.dnaco.net/~kragen/security-holes.html
 
 Security Code Review Guidelines
-http://www.homeport.org/~adam/review.html
+https://shostack.org/files/essays/review.html
 
 
 A.2 Tools
 ---------
 
 Fuzz Testing of Application Reliability
-http://www.cs.wisc.edu/~bart/fuzz/fuzz.html
+https://pages.cs.wisc.edu/~bart/fuzz/fuzz.html
 
 GCC bounds-checking patches
 http://web.inter.nl.net/hcc/Haj.Ten.Brugge/
