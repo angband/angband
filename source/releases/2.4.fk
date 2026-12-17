@@ -22,11 +22,11 @@ Alex Cutler and Andy Astrand created it by building on UMoria 5.2.1 and put in m
 
 Between the four of them (and with contributions from many others, most notably Charles Teague who contributed the PC port) the fundamentals of the game had all been put in place in that first public release - a major expansion of monsters drawn from Tolkien's works and the Rolemaster and D&D role-playing games, more object types, the introduction of pseudo-ID to make non-spellcasting classes more playable, extra races and special rooms in dungeons.
 
-After the initial release, there were only a couple of minor bugfixes released before the end of the academic year, when Sean Marsh and Geoff Hill graduated from Warwick and could no longer work on Angband.  Players fixed bugs in their own copies, and posted their patches on FTP sites and the newsgroup, but their was no "official" release of Angband until the [2.5](http://angband.github.io/angband/release/2.5.0-beta) series. Charles Teague continued releasing bugfixes and improvements to his PC port over the next twelve months or so, and ports for the Mac, Atari ST and Amiga emerged, largely trying to standardise around the developments in PCAngband.
+After the initial release, there were only a couple of minor bugfixes released before the end of the academic year, when Sean Marsh and Geoff Hill graduated from Warwick and could no longer work on Angband.  Players fixed bugs in their own copies, and posted their patches on FTP sites and the newsgroup, but their was no "official" release of Angband until the [2.5](https://angband.github.io/angband/release/2.5.0-beta) series. Charles Teague continued releasing bugfixes and improvements to his PC port over the next twelve months or so, and ports for the Mac, Atari ST and Amiga emerged, largely trying to standardise around the developments in PCAngband.
 
 Changelist
 ==========
-The following list of changes from UMoria 5.2.1 is adapted from [Geoff Hill's release notes](http://groups.google.co.uk/group/rec.games.moria/msg/5eeefc6dc80adcba?dmode=source&hl=en).
+The following list of changes from UMoria 5.2.1 is adapted from [Geoff Hill's release notes](https://usenetarchives.com/view.php?id=rec.games.moria&mid=PDFxZ2U4NElOTmRsQGZlbnVncmVlay5jc3Yud2Fyd2ljay5hYy51az4) ([prior dead link to Geoff Hill's release notes](http://groups.google.co.uk/group/rec.games.moria/msg/5eeefc6dc80adcba?dmode=source&hl=en)).
 
 Monsters
 --------
@@ -238,4 +238,4 @@ Classes
     Priest prayers plus inbuilt fighter identify (again slower), Awesome
     (try a dunedain one).
 
-[^1]: Release notes for [UNIX] (http://groups.google.co.uk/group/rec.games.moria/msg/3a9c92f06428fc9c?dmode=source&hl=en) and [PC](http://groups.google.co.uk/group/rec.games.moria/msg/9fdabc7c7efde96e?dmode=source&hl=en) versions.
+[^1]: Release notice for [UNIX](https://usenetarchives.com/view.php?id=rec.games.moria&mid=PDE5OTNBcHIxMS4wMzM5MDkuMjMzMjVAZGNzLndhcndpY2suYWMudWs%2B) and [PC](https://usenetarchives.com/view.php?id=rec.games.moria&mid=PDE5OTNBcHIxMy4wMzI1NDYuMTc4NzdAZGNzLndhcndpY2suYWMudWs%2B) versions ([prior dead link for Unix](http://groups.google.co.uk/group/rec.games.moria/msg/3a9c92f06428fc9c?dmode=source&hl=en) and [prior dead link for PC](http://groups.google.co.uk/group/rec.games.moria/msg/9fdabc7c7efde96e?dmode=source&hl=en)).
