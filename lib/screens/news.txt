@@ -16,7 +16,7 @@
 {light slate}          Door of Night out of the Timeless Void.  Then shall the Last  {/}
 {light slate}          Battle be gathered..."                                        {/}
 
-{light slate}                         Website: http://rephial.org/           {/}
+{light slate}                        Website: https://rephial.org/           {/}
 {light slate}                     Forums: https://angband.live/forums/       {/}
               
                            For help press '?' in-game

@@ -1670,7 +1670,7 @@ static void AboutDraw(sdl_Window *win)
 		sdl_WindowText(win, AltUnselColour, 20, 160, copyright);
 	}
 	sdl_WindowText(win, AltUnselColour, 20, 170,
-		"See http://www.rephial.org");
+		"See https://www.rephial.org");
 }
 
 static void AboutActivate(sdl_Button *sender)

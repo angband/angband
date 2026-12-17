@@ -5,7 +5,7 @@ A Guide to Affixes
 Introduction
 ============
 
-This work was based on some ideas vaguely expressed in http://angband-dev.blogspot.com/2011/09/so-what-exactly-is-ego-item-anyway.html
+This work was based on some ideas vaguely expressed in https://angband-dev.blogspot.com/2011/09/so-what-exactly-is-ego-item-anyway.html
 (editor's note:  that was done in the context of the v4 branch of Angband's
 development; what follows has been left as is; ego items in Angband 4
 remain broadly similar to the Angband 3.3 implementation mentioned here but

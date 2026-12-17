@@ -10,7 +10,7 @@ When you've fixed a bug or implemented a new feature, please let us know.  The p
 
 git is a version control system designed to keep track of the progress of a software codebase.  This advice assumes you are using git on the command line (a terminal in Linux or MacOS, or a tool like Github's git shell for Windows).
 
-To create a local copy of the official angband repository, use `git clone git://github.com/angband/angband.git`.  But if you want to participate in development, it is best not to do this straight away.  Instead, get an account at ​[Github](http://github.com), go to the official angband/angband repository and click Fork. This will create a new repository at ​`https://github.com/yourlogin/angband`.  This is the one you should clone locally using `git clone git://github.com/yourlogin/angband.git`.
+To create a local copy of the official angband repository, use `git clone git://github.com/angband/angband.git`.  But if you want to participate in development, it is best not to do this straight away.  Instead, get an account at ​[Github](https://github.com), go to the official angband/angband repository and click Fork. This will create a new repository at ​`https://github.com/yourlogin/angband`.  This is the one you should clone locally using `git clone git://github.com/yourlogin/angband.git`.
 
 This will create a local repository with several branches. Use `git branch -a` to see them:
 

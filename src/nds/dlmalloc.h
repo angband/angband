@@ -3,7 +3,7 @@
 /*
   Default header file for malloc-2.8.x, written by Doug Lea
   and released to the public domain, as explained at
-  http://creativecommons.org/publicdomain/zero/1.0/ 
+  https://creativecommons.org/publicdomain/zero/1.0/
  
   This header is for ANSI C/C++ only.  You can set any of
   the following #defines before including:
