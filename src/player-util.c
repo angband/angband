@@ -738,51 +738,207 @@ void player_update_light(struct player *p)
 }
 
 /**
- * Find the player's best digging tool.  If forbid_stack is true, ignores
- * stacks of more than one item.
+ * Help best_digger():  find an alternate slot for a swap.
+ *
+ * Assumes that wield_slot(), the source for the original value of the slot
+ * argument, returns the first empty possible slot or, when all slots are full,
+ * the first full slot.  Thus only need to consider slots which match the
+ * type of that slot and which have a greater index.
  */
-struct object *player_best_digger(struct player *p, bool forbid_stack)
+static int find_alternate_slot(const struct player *p, const struct object *obj,
+		int slot)
+{
+	int itry;
+
+	/*
+	 * Optimize away some calculations:  only a ring has multiple potential
+	 * slots where it could be equipped.
+	 */
+	if (!tval_is_ring(obj)) {
+		return p->body.count;
+	}
+
+	assert(slot >= 0 && slot < p->body.count);
+	itry = slot + 1;
+	while (1) {
+		if (itry >= p->body.count) {
+			return p->body.count;
+		}
+		if (p->body.slots[itry].type == p->body.slots[slot].type &&
+				(!p->body.slots[itry].obj || obj_can_takeoff(
+				p->body.slots[itry].obj))) {
+			return itry;
+		}
+		++itry;
+	}
+}
+
+/**
+ * Find the player's best digging tool.
+ *
+ * \param p is the player of interest
+ * \param forbid_stack will, if true, ignores stacks of more than one item.
+ * \param aid will, if not NULL, allow an item that is not a melee weapon to
+ * be considered as a swap to improve digging.  It such an item is found and
+ * it would be better than swapping a melee weapon, aid will be derenced and
+ * set to point to that other item.
+ * \param aid_slot will be ignored if aid is NULL.  When aid is not NULL and
+ * an item that is not a melee weapon is the best swap to improve digging,
+ * aid_slot will be dereferenced and set to the equipment slot where that item
+ * should go.
+ * \return a pointer to the best melee weapon that the player has for digging.
+ * If aid is not NULL and another item is the best swap to improve digging,
+ * the returned pointer will be to the currently equipped weapon.  The returned
+ * pointer can be NULL:  digging with the hands is the best or only option.
+ */
+struct object *player_best_digger(struct player *p, bool forbid_stack,
+		struct object **aid, int *aid_slot)
 {
 	int weapon_slot = slot_by_name(p, "weapon");
 	struct object *current_weapon = slot_object(p, weapon_slot);
-	struct object *obj, *best = NULL;
-	/* Prefer any melee weapon over unarmed digging, i.e. best == NULL. */
-	int best_score = -1;
+	struct object *obj, *best = current_weapon, *aid_obj = NULL;
+	/* Best score so far with a swap (or not) of the primary weapon. */
+	int best_w_score = p->known_state.skills[SKILL_DIGGING];
+	/* Best score so far with a swap (or not) of another item. */
+	int best_a_score = p->known_state.skills[SKILL_DIGGING];
+	int local_aid_slot = 0;
 	struct player_state local_state;
 
-	for (obj = p->gear; obj; obj = obj->next) {
-		int score, old_number;
-		if (!tval_is_melee_weapon(obj)) continue;
-		if (obj->number < 1 || (forbid_stack && obj->number > 1)) continue;
-		/* Don't use it if it has a sticky curse. */
-		if (!obj_can_takeoff(obj)) continue;
+	obj = p->gear;
+	while (1) {
+		/*
+		 * Assume we are swapping the weapon for now.  Fix later if
+		 * necessary.
+		 */
+		int swap_slot = weapon_slot;
+		bool check;
 
-		/* Swap temporarily for the calc_bonuses() computation. */
-		old_number = obj->number;
-		if (obj != current_weapon) {
-			obj->number = 1;
-			p->body.slots[weapon_slot].obj = obj;
+		if (!obj) {
+			/*
+			 * Check the no weapon option if it is different than
+			 * the player's current state and the current weapon
+			 * is not sticky.
+			 */
+			check = (current_weapon
+				&& obj_can_takeoff(current_weapon));
+		} else if (tval_is_melee_weapon(obj)) {
+			/*
+			 * Check if the weapon is not equipped and the current
+			 * weapon, if any, is not sticky.  If it is equipped,
+			 * it is either the current weapon (already evaluated)
+			 * or this is a variant that allows an off-hand weapon
+			 * (for now do not consider swapping the main-hand and
+			 * off-hand weapons to improve digging).
+			 */
+			check = !object_is_equipped(p->body, obj)
+				&& (!current_weapon
+				|| obj_can_takeoff(current_weapon));
+		} else if (aid) {
+			swap_slot = wield_slot(obj);
+			/*
+			 * Only check if it can be wielded and is not already
+			 * wielded.
+			 */
+			if (swap_slot >= 0
+					&& !object_is_equipped(p->body, obj)) {
+				if (!p->body.slots[swap_slot].obj ||
+						obj_can_takeoff(
+						p->body.slots[swap_slot].obj)) {
+					check = true;
+				} else {
+					/*
+					 * A sticky item is already there.  Can
+					 * only check if there is an alternate
+					 * slot available.
+					 */
+					swap_slot = find_alternate_slot(p,
+						obj, swap_slot);
+					check = (swap_slot >= 0);
+				}
+			} else {
+				check = false;
+			}
+		} else {
+			check = false;
 		}
 
 		/*
-		 * Avoid side effects from using update set to false
-		 * with calc_bonuses().
+		 * If it passed the preliminary checks, is not restricted by
+		 * forbid_stack, and is not sticky, evaluate it as a swap for
+		 * digging.
 		 */
-		local_state.stat_ind[STAT_STR] = 0;
-		local_state.stat_ind[STAT_DEX] = 0;
-		calc_bonuses(p, &local_state, true, false);
-		score = local_state.skills[SKILL_DIGGING];
+		if (check && (!obj || ((obj->number == 1 || !forbid_stack)
+				&& obj_can_takeoff(obj)))) {
+			/* Loop over potential destination slots. */
+			while (1) {
+				/*
+				 * Swap temporarily for the calc_bonuses()
+				 * computation.
+				 */
+				int old_number = 1, score;
+				struct object *prior =
+					p->body.slots[swap_slot].obj;
 
-		/* Swap back. */
-		if (obj != current_weapon) {
-			obj->number = old_number;
-			p->body.slots[weapon_slot].obj = current_weapon;
+				assert(obj != prior);
+				if (obj) {
+					old_number = obj->number;
+					obj->number = 1;
+				}
+				p->body.slots[swap_slot].obj = obj;
+				/*
+				 * Avoid side effects from using update set to
+				 * false with calc_bonuses().
+				 */
+				local_state.stat_ind[STAT_STR] = 0;
+				local_state.stat_ind[STAT_DEX] = 0;
+				calc_bonuses(p, &local_state, true, false);
+				score = local_state.skills[SKILL_DIGGING];
+				/* Swap back. */
+				p->body.slots[swap_slot].obj = prior;
+				if (obj) {
+					obj->number = old_number;
+				}
+
+				if (swap_slot == weapon_slot) {
+					if (best_w_score < score) {
+						best_w_score = score;
+						best = obj;
+					}
+					/*
+					 * Only consider one slot for swapping
+					 * in a weapon.
+					 */
+					break;
+				}
+
+				if (best_a_score < score) {
+					best_a_score = score;
+					aid_obj = obj;
+					local_aid_slot = swap_slot;
+				}
+				/*
+				 * If the item was swapped into a full slot
+				 * and other slots are possible, try them.
+				 */
+				if (!prior || (swap_slot = find_alternate_slot(
+						p, obj, swap_slot))
+						>= p->body.count) {
+					break;
+				}
+			}
 		}
 
-		if (score > best_score) {
-			best = obj;
-			best_score = score;
+		if (!obj) {
+			break;
 		}
+		obj = obj->next;
+	}
+
+	if (aid_obj && best_a_score > best_w_score) {
+		best = current_weapon;
+		assert(aid);
+		*aid = aid_obj;
+		*aid_slot = local_aid_slot;
 	}
 
 	return best;

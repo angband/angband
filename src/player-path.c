@@ -220,21 +220,42 @@ static int compute_rubble_penalty(struct player *p)
 {
 	int weapon_slot = slot_by_name(p, "weapon");
 	struct object *current_weapon = slot_object(p, weapon_slot);
-	struct object *best_digger = player_best_digger(p, false);
+	struct object *swap = NULL;
+	int swap_slot = 0;
+	struct object *best_digger = player_best_digger(p, false, &swap,
+		&swap_slot);
 	struct player_state local_state, *used_state;
-	int digging_chances[DIGGING_MAX], num_digger = 1;
-	bool swapped_digger;
+	int digging_chances[DIGGING_MAX];
 	int penalty;
 
-	if (best_digger != current_weapon && (!current_weapon
-			|| obj_can_takeoff(current_weapon))) {
-		swapped_digger = true;
+	if (!swap) {
 		if (best_digger) {
-			num_digger = best_digger->number;
-			best_digger->number = 1;
+			if (best_digger == current_weapon) {
+				/* Do not need to swap or cannot swap. */
+				swap_slot = -1;
+			} else {
+				assert(!current_weapon
+					|| obj_can_takeoff(current_weapon));
+				swap_slot = weapon_slot;
+				swap = best_digger;
+			}
+		} else {
+			/*
+			 * Using nothing in the main hand is best.  swap is
+			 * already NULL so only need to set the slot.
+			 */
+			swap_slot = (current_weapon) ? weapon_slot : -1;
 		}
-		p->body.slots[weapon_slot].obj = best_digger;
-		memcpy(&local_state, &p->state, sizeof(local_state));
+	}
+	if (swap_slot >= 0) {
+		struct object *prior = p->body.slots[swap_slot].obj;
+		int oldn = 1;
+
+		if (swap) {
+			oldn = swap->number;
+			swap->number = 1;
+		}
+		p->body.slots[swap_slot].obj = swap;
 		/*
 		 * Avoid side effects from using update set to false with
 		 * calc_bonuses().
@@ -243,17 +264,15 @@ static int compute_rubble_penalty(struct player *p)
 		local_state.stat_ind[STAT_DEX] = 0;
 		calc_bonuses(p, &local_state, false, false);
 		used_state = &local_state;
+		/* Swap back. */
+		p->body.slots[swap_slot].obj = prior;
+		if (swap) {
+			swap->number = oldn;
+		}
 	} else {
-		swapped_digger = false;
 		used_state = &p->state;
 	}
 	calc_digging_chances(used_state, digging_chances);
-	if (swapped_digger) {
-		if (best_digger) {
-			best_digger->number = num_digger;
-		}
-		p->body.slots[weapon_slot].obj = current_weapon;
-	}
 	if (digging_chances[DIGGING_RUBBLE] <= 0) {
 		/* Can not dig through rubble at all. */
 		penalty = INT_MAX;
