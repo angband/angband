@@ -82,7 +82,8 @@ int32_t player_adjust_mana_precise(struct player *p, int32_t sp_gain);
 void convert_mana_to_hp(struct player *p, int32_t sp);
 void player_update_light(struct player *p);
 void player_over_exert(struct player *p, int flag, int chance, int amount);
-struct object *player_best_digger(struct player *p, bool forbid_stack);
+struct object *player_best_digger(struct player *p, bool forbid_stack,
+		struct object **aid, int *aid_slot);
 bool player_attack_random_monster(struct player *p);
 int player_check_terrain_damage(struct player *p, struct loc grid, bool actual);
 void player_take_terrain_damage(struct player *p, struct loc grid);

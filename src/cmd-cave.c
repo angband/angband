@@ -531,31 +531,49 @@ static bool do_cmd_tunnel_aux(struct loc grid)
 	bool okay = false;
 	bool gold = square_hasgoldvein(cave, grid);
 	bool rubble = square_isrubble(cave, grid);
-	bool digger_swapped = false;
 	int weapon_slot = slot_by_name(player, "weapon");
 	struct object *current_weapon = slot_object(player, weapon_slot);
 	struct object *best_digger = NULL;
+	struct object *swap = NULL;
 	struct player_state local_state;
 	struct player_state *used_state = &player->state;
-	int oldn = 1, dig_idx;
-	const char *with_clause = current_weapon == NULL ? "with your hands" : "with your weapon";
+	int swap_slot = 0, dig_idx;
+	const char *with_clause;
 
 	/* Verify legality */
 	if (!do_cmd_tunnel_test(player, grid)) return (false);
 
 	/* Find what we're digging with and our chance of success */
-	best_digger = player_best_digger(player, false);
-	if (best_digger != current_weapon &&
-			(!current_weapon || obj_can_takeoff(current_weapon))) {
-		digger_swapped = true;
-		with_clause = "with your swap digger";
-		/* Use only one without the overhead of gear_obj_for_use(). */
-		if (best_digger) {
-			oldn = best_digger->number;
-			best_digger->number = 1;
+	best_digger = player_best_digger(player, false, &swap, &swap_slot);
+	if (swap) {
+		with_clause = (current_weapon) ? "with your weapon and swap aid"
+			: "with your hands and swap aid";
+	} else if (best_digger) {
+		if (best_digger == current_weapon) {
+			with_clause = "with your weapon";
+			swap_slot = -1;
+		} else {
+			assert(!current_weapon
+				|| obj_can_takeoff(current_weapon));
+			with_clause = "with your swap digger";
+			swap_slot = weapon_slot;
+			swap = best_digger;
 		}
-		player->body.slots[weapon_slot].obj = best_digger;
-		memcpy(&local_state, &player->state, sizeof(local_state));
+	} else {
+		with_clause = "with your hands";
+		/* swap is already NULL so nothing more to do. */
+		swap_slot = (current_weapon) ? weapon_slot : -1;
+	}
+	if (swap_slot >= 0) {
+		struct object *prior = player->body.slots[swap_slot].obj;
+		int oldn = 1;
+
+		/* Use only one without the overhead of gear_obj_for_use(). */
+		if (swap) {
+			oldn = swap->number;
+			swap->number = 1;
+		}
+		player->body.slots[swap_slot].obj = swap;
 		/*
 		 * Avoid side effects from using update set to false with
 		 * calc_bonuses().
@@ -564,6 +582,11 @@ static bool do_cmd_tunnel_aux(struct loc grid)
 		local_state.stat_ind[STAT_DEX] = 0;
 		calc_bonuses(player, &local_state, false, false);
 		used_state = &local_state;
+		/* Swap back */
+		player->body.slots[swap_slot].obj = prior;
+		if (swap) {
+			swap->number = oldn;
+		}
 	}
 	calc_digging_chances(used_state, digging_chances);
 
@@ -578,14 +601,6 @@ static bool do_cmd_tunnel_aux(struct loc grid)
 	}
 	chance = digging_chances[dig_idx - 1];
 	okay = (chance > randint0(1600));
-
-	/* Swap back */
-	if (digger_swapped) {
-		if (best_digger) {
-			best_digger->number = oldn;
-		}
-		player->body.slots[weapon_slot].obj = current_weapon;
-	}
 
 	/* Success */
 	if (okay && twall(grid)) {
