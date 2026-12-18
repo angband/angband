@@ -1138,6 +1138,10 @@ bool player_clear_timed(struct player *p, int idx, bool notify,
  * \param p is the player of interest.
  * \return true if p is affected by any timed effect which has the
  * COMPLETE_REST flag.  Otherwise, return false.
+ *
+ * Since players with PF_ROCK never heal cuts (and do not take damage from
+ * them), exclude TMD_CUT from continuing a complete rest when the player has
+ * PF_ROCK.
  */
 bool player_timed_continues_rest(const struct player *p)
 {
@@ -1145,7 +1149,9 @@ bool player_timed_continues_rest(const struct player *p)
 
 	for (idx = 0; idx < TMD_MAX; ++idx) {
 		if (p->timed[idx] && (timed_effects[idx].flags
-				& TMD_FLAG_COMPLETE_REST)) {
+				& TMD_FLAG_COMPLETE_REST)
+				&& !(idx == TMD_CUT
+				&& player_has(p, PF_ROCK))) {
 			return true;
 		}
 	}
