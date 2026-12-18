@@ -41,16 +41,19 @@ object.txt
   types that appear in Angband.  New object kinds can easily be added to this
   file, or existing ones edited.  Each object defined by this file has an
   object base, and is also allocated another numeric index called an 'sval'.
-  A tval-sval pair completely identifies an object - since the tval and sval
-  are saved to savefiles, removing or adding objects is likely to render
-  existing save files unusable.  In the source code, the parsing of this
-  file is configured in obj-init.c:  look for init_parse_object() and
-  object_parser.
+  A tval-sval pair completely identifies an object.  In the save file, an item
+  is recorded with the names of its tval and sval.  If those names are changed
+  or an object base or kind has been removed, the usual result is discarding
+  objects when a savefile is loaded and objects cannot be matched with what
+  is defined in object.txt and object_base.txt.  In the source code, the
+  parsing of this file is configured in obj-init.c:  look for
+  init_parse_object() and object_parser.
 
 ego_item.txt
   This file contains the names, properties and description of ego items, which
   are magically enhanced weapons and armour.  New ego items can be added or
-  removed at will, although removing or changing one with an instance currently
+  removed at will, although removing one will break loading a save file which
+  has an object with the ego and changing an ego with an instance currently
   in the game might cause problems.  In the source code, the parsing of this
   file is configured in obj-init.c:  look for init_parse_ego() and ego_parser.
 
@@ -223,9 +226,10 @@ world.txt
   world_parser.
 
 store.txt
-  This details the shop owners and their relative generosity.  In the source
-  code, the parsing of this file is configured in store.c:  look for
-  init_parse_stores() and store_parser.
+  This details what items are stocked by store and what items they are willing
+  to buy.  It also specifies the shop owners and their relative generosity.
+  In the source code, the parsing of this file is configured in store.c:  look
+  for init_parse_stores() and store_parser.
 
 blow_effects.txt
   This defines effects to the player caused by monster attacks.  The simplest
