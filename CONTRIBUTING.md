@@ -135,6 +135,8 @@ Write code for humans first and execution second. Where code is unclear, comment
 
 ### Documentation
 
+For items with separate declarations and definitions (globally visible functions or variables), put the documentation with the definition.
+
 Be careful when documenting functions to use the following design:
 ```C
     /**
