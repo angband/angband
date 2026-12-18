@@ -1887,26 +1887,38 @@ void object_learn_on_wield(struct player *p, struct object *obj)
  *
  * \param p is the player
  * \param name is the name of the assumed shape
+ *
+ * Since the properties of the shape are available from the knowledge menu,
+ * learn all properties upon assuming the shape.  Avoids having to work out
+ * how unknown properties on the player would be displayed in the character
+ * sheet and equippable comparison.
  */
 void shape_learn_on_assume(struct player *p, const char *name)
 {
-	bitflag f[OF_SIZE], obvious_mask[OF_SIZE];
-	int flag;
+	bitflag f[OF_SIZE];
+	int flag, element;
 	struct player_shape *shape = lookup_player_shape(name);
 
-	/* Get the flags that are not known yet. */
+	/*
+	 * Get the flags that are not known yet and intersect with the shape's
+	 * flags.
+	 */
 	of_copy(f, p->obj_k->flags);
 	of_negate(f);
-
-	/* Intersect with the shape's obvious flags. */
 	of_inter(f, shape->flags);
-	create_obj_flag_mask(obvious_mask, true, OFID_WIELD, OFT_MAX);
-	of_inter(f, obvious_mask);
 
 	/* Learn flags */
 	for (flag = of_next(f, FLAG_START); flag != FLAG_END;
 			flag = of_next(f, flag + 1)) {
 		player_learn_rune(p, rune_index(RUNE_VAR_FLAG, flag), true);
+	}
+
+	/* Learn elements */
+	for (element = 0; element < ELEM_MAX; ++element) {
+		if (shape->el_info[element].res_level != 0) {
+			player_learn_rune(p, rune_index(RUNE_VAR_RESIST,
+				element), true);
+		}
 	}
 }
 
