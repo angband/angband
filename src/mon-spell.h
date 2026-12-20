@@ -21,23 +21,18 @@
 
 #include "monster.h"
 
-/** Variables **/
-/* none so far */
-
-/** Constants **/
-
-/* Spell type bitflags */
+/** Bit flags for the second argument to the RSF macro in list-mon-spells.h */
 enum mon_spell_type {
 	RST_NONE		= 0x0000,
 	RST_BOLT		= 0x0001,
-	RST_BALL		= 0x0002,	/* Ball spells, but also beams */
+	RST_BALL		= 0x0002,	/**< Ball spells, but also beams */
 	RST_BREATH		= 0x0004,
-	RST_DIRECT		= 0x0008,	/* Direct (non-projectable) attacks */
-	RST_ANNOY		= 0x0010,	/* Irritant spells, usually non-fatal */
-	RST_HASTE		= 0x0020,	/* Relative speed advantage */
+	RST_DIRECT		= 0x0008,	/**< Direct (non-projectable) attacks */
+	RST_ANNOY		= 0x0010,	/**< Irritant spells, usually non-fatal */
+	RST_HASTE		= 0x0020,	/**< Relative speed advantage */
 	RST_HEAL		= 0x0040,
 	RST_HEAL_OTHER	= 0x0080,
-	RST_TACTIC		= 0x0100,	/* Get a better position */
+	RST_TACTIC		= 0x0100,	/**< Get a better position */
 	RST_ESCAPE		= 0x0200,
 	RST_SUMMON		= 0x0400,
 	RST_INNATE		= 0x0800,
@@ -46,7 +41,6 @@ enum mon_spell_type {
 
 #define RST_DAMAGE (RST_BOLT | RST_BALL | RST_BREATH | RST_DIRECT)
 
-/** Macros **/
 #define rsf_has(f, flag)       flag_has_dbg(f, RSF_SIZE, flag, #f, #flag)
 #define rsf_next(f, flag)      flag_next(f, RSF_SIZE, flag)
 #define rsf_count(f)           flag_count(f, RSF_SIZE)
@@ -66,7 +60,6 @@ enum mon_spell_type {
 #define rsf_diff(f1, f2)       flag_diff(f1, f2, RSF_SIZE)
 
 
-/** Functions **/
 int breath_dam(int element, int hp);
 const struct monster_spell *monster_spell_by_index(int index);
 void do_mon_spell(int index, struct monster *mon, bool seen);

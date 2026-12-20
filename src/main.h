@@ -63,10 +63,26 @@ extern const char help_stats[];
 extern const char help_spoil[];
 
 
+/**
+ * A front end used by main.c; linked statically
+ */
 struct module
 {
+	/**
+	 * The name by which this module can be selected with the -m option
+	 */
 	const char *name;
+	/**
+	 * A brief description of the module and the options that can be
+	 * passed to it
+	 */
 	const char *help;
+	/**
+	 * The function to call to initialize the module; must not be NULL;
+	 * passed the command line arguments with the ones parsed by main.c
+	 * stripped out; should return zero if successful and a non-zero value
+	 * if the module could not be initialized
+	 */
 	errr (*init)(int argc, char **argv);
 	/**
 	 * If true, SIGHUP triggers the UI to disconnect from the game and
