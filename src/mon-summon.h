@@ -21,28 +21,46 @@
 
 #include "monster.h"
 
+/** Linked list entry for a list of monster bases */
 struct monster_base_list {
 	struct monster_base *base;
 	struct monster_base_list *next;
 };
 
+/**
+ * A type of summon effect
+ */
 struct summon {
 	struct summon *next;
-	char *name;
-	int message_type;
-	bool unique_allowed;
-	struct monster_base_list *bases;
-	int race_flag;
-	char *fallback_name;
-	int fallback;
-	char *desc;
+	char *name;			/**< The subtype name an effect of type
+						EF_SUMMON will use to access
+						this type of summons */
+	int message_type;		/**< The MSG_x code from message.h to
+						use for messages or sounds
+						from this summons */
+	bool unique_allowed;		/**< If true, uniques can be summoned */
+	struct monster_base_list *bases;/**< Linked list of monster bases that
+						can be summoned; if NULL, any
+						base may be summoned */
+	int race_flag;			/**< If not RF_NONE, a type of monster,
+						r, can only be summoned if
+						rf_has(r->flags, race_flag) is
+						true */
+	char *fallback_name;		/**< NULL or the name of the type of
+						summons to use if this one
+						summons zero monsters */
+	int fallback;			/**< -1 or the subtype index for the
+						summons to use if this one
+						summons zero monsters */
+	char *desc;			/**< Brief description of the type
+						of monsters summoned; used when
+						describing an effect that uses
+						this summons */
 };
 
-/** Variables **/
 extern struct monster_base *kin_base;
 extern struct file_parser summon_parser;
 
-/** Functions **/
 int summon_name_to_idx(const char *name);
 int summon_fallback_type(int summon_type);
 int summon_message_type(int summon_type);
