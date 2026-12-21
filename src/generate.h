@@ -16,23 +16,28 @@
 #endif
 
 /**
- * Dungeon allocation places and types, used with alloc_object().
+ * Dungeon allocation places; used for the set argument of alloc_object()
+ * and alloc_objects()
  */
 enum
 {
-	SET_CORR = 0x01, /*!< Hallway */
-	SET_ROOM = 0x02, /*!< Room */
-	SET_BOTH = 0x03 /*!< Anywhere */
+	SET_CORR = 0x01,	/**< Hallway */
+	SET_ROOM = 0x02,	/**< Room */
+	SET_BOTH = 0x03		/**< Anywhere */
 };
 
+/**
+ * Things to allocate in the dungeon; used for the typ argument of
+ * alloc_object() and alloc_objects()
+ */
 enum
 {
-	TYP_RUBBLE,	/*!< Rubble */
-	TYP_TRAP,	/*!< Trap */
-	TYP_GOLD,	/*!< Gold */
-	TYP_OBJECT,	/*!< Object */
-	TYP_GOOD,	/*!< Good object */
-	TYP_GREAT	/*!< Great object */
+	TYP_RUBBLE,	/**< Rubble */
+	TYP_TRAP,	/**< Trap */
+	TYP_GOLD,	/**< Gold */
+	TYP_OBJECT,	/**< Object */
+	TYP_GOOD,	/**< Good object */
+	TYP_GREAT	/**< Great object */
 };
 
 /**
@@ -66,253 +71,451 @@ enum {
 #define roomf_diff(f1, f2) flag_diff(f1, f2, ROOMF_SIZE)
 
 /**
- * Monster base for a pit
+ * Linked list entry for a monster base; used by struct pit_profile
  */
 struct pit_monster_profile {
-    struct pit_monster_profile *next;
+	struct pit_monster_profile *next;
 
-    struct monster_base *base;
+	struct monster_base *base;
 };
 
 /**
- * Monster color for a pit
+ * Linked list entry for a monster color; used by struct pit_profile
  */
 struct pit_color_profile {
-    struct pit_color_profile *next;
+	struct pit_color_profile *next;
 
-    uint8_t color;
+	uint8_t color;
 };
 
 /**
- * Monster forbidden from a pit
+ * Linked list entry for a monster race; used by struct pit_profile
  */
 struct pit_forbidden_monster {
-    struct pit_forbidden_monster *next;
+	struct pit_forbidden_monster *next;
 
-    struct monster_race *race;
+	struct monster_race *race;
 };
 
 /**
  * Profile for choosing monsters for pits, nests or other themed areas
  */
 struct pit_profile {
-    struct pit_profile *next; /*!< Pointer to next pit profile */
+	struct pit_profile *next;
+				/**< Pointer to the next pit profile */
 
-    int pit_idx;              /**< Index in pit_info */
-    const char *name;
-    int room_type;            /**< Is this a pit or a nest? */
-    int ave;                  /**< Level where this pit is most common */
-    int rarity;               /**< How unusual this pit is */
-    int obj_rarity;           /**< How rare objects are in this pit */
-    bitflag flags[RF_SIZE];   /**< Required flags */
-    bitflag forbidden_flags[RF_SIZE];         /**< Forbidden flags */
-    int freq_innate;          /**< Minimum innate frequency */
-    bitflag spell_flags[RSF_SIZE];            /**< Required spell flags */
-    bitflag forbidden_spell_flags[RSF_SIZE];  /**< Forbidden spell flags */
-    struct pit_monster_profile *bases;     /**< List of vaild monster bases */
-    struct pit_color_profile *colors;      /**< List of valid monster colors */
-    struct pit_forbidden_monster *forbidden_monsters; /**< Forbidden monsters */
+	int pit_idx;		/**< Index in pit_info */
+	const char *name;	/**< Is the name assigned to this profile;
+					because mon_restrict() looks up the
+					profile by name, each profile must
+					have a unique name to work reliably;
+					using "random" as the name will not
+					work as expected since mon_restrict()
+					uses that name to trigger a different
+					algorithm for selecting monsters */
+	int room_type;		/**< Code for the type of area this profile
+					may be used for; currently this code
+					is tested against three possible cases
+					in the code:  for lair levels,
+					gauntlet levels and rooms of chambers,
+					a profile with any value for room_type
+					is allowed; pits (see build_pit())
+					request a profile with room_type equal
+					to one; nests (see build_nest())
+					request a profile with room_type equal
+					to two */
+	int ave;		/**< Level where this pit is most common */
+	int rarity;		/**< This profile will be used if a
+					one_in(rarity) check passes */
+	int obj_rarity;		/**< How often objects appear with this
+					profile; for pits and nests, a
+					randint0(100) roll is done for each
+					grid in the room and if it is less
+					than obj_rarity, an object is placed
+					at the grid; other users of profiles
+					currently do not use this */
+	bitflag flags[RF_SIZE];	/**< A monster race must have all the flags
+					set here to be considered for
+					inclusion in areas of this type */
+	bitflag forbidden_flags[RF_SIZE];
+				/**< A monster race will be forbidden from
+					areas of this type if any of the flags
+					set here are set for the race */
+	int freq_innate;	/**< Only monster races with an innate spell
+					frequency greater than or equal
+					to freq_innate may be included in
+					areas of this type */
+	bitflag spell_flags[RSF_SIZE];
+				/**< A monster race must have all of the spell
+					flags set here to be considered for
+					inclusion in areas of this type */
+	bitflag forbidden_spell_flags[RSF_SIZE];
+				/**< A monster race will be forbidden from
+					areas of this type if any of the spell
+					flags set here are set for the race */
+	struct pit_monster_profile *bases;
+				/**< Linked list of monster bases that may
+					appear in areas of this type */
+	struct pit_color_profile *colors;
+				/**< Linked list of monster colors that may
+					appear in areas of this type */
+	struct pit_forbidden_monster *forbidden_monsters;
+				/**< Linked list of monster races forbidden
+					from areas of this type */
 };
 
 extern struct pit_profile *pit_info;
 
 
 /**
- * Structure to hold all "dungeon generation" data
+ * Hold data for a level currently being generated
  */
 struct dun_data {
-    /*!< The profile used to generate the level */
-    const struct cave_profile *profile;
+	/** The profile used to generate the level */
+	const struct cave_profile *profile;
 
-    /*!< Array of centers of rooms */
-    int cent_n;
-    struct loc *cent;
+	/** Number of rooms */
+	int cent_n;
+	/** Array with cent_n elements; cent[i] is the center of the ith room */
+	struct loc *cent;
 
-    /*!< Array (cent_n elements) for counts of marked entrance points */
-    int *ent_n;
+	/**
+	 * Array with cent_n elements; ent_n[i] is the number of marked possible
+	 * entrances for the ith room
+	 */
+	int *ent_n;
 
-    /*!< Array of arrays (cent_n by ent_n[i]) for locations of marked entrance points */
-    struct loc **ent;
+	/**
+	 * Array of arrays; number of entries in the first array is cent_n;
+	 * ent[i] has ent_n[i] elements; ent[i][j] is the jth marked possible
+	 * entrance point for the ith room
+	 */
+	struct loc **ent;
 
-    /*!< Lookup for room number of a room entrance by (y,x) for the entrance */
-    int **ent2room;
+	/**
+	 * Array of arrays; number of entries in the first dimension is
+	 * one plus the level's height, h, in grids; ent2room[h] is NULL;
+	 * ent2room[i] for i in [0, h - 1], has w elements where w is the
+	 * the level's width in grids; ent2room[i][j] is -1 if the grid at row
+	 * i and column j is not a marked possible entrance or the room
+	 * number of the corresponding room if it is a marked possible entrance
+	 */
+	int **ent2room;
 
-    /*!< Array of possible door locations */
-    int door_n;
-    struct loc *door;
+	/**
+	 * Total number generated, so far, of doors associated with tunnels
+	 */
+	int door_n;
+	/**
+	 * An array of z_info->level_door_max elements; door[i] is the position
+	 * of the ith door associated with a tunnel
+	 */
+	struct loc *door;
 
-    /*!< Array of wall piercing locations */
-    int wall_n;
-    struct loc *wall;
+	/**
+	 * Total number, so far, of places a tunnel pierces an outer wall for
+	 * a room
+	 */
+	int wall_n;
+	/**
+	 * An array of z_info->wall_pierce_max elements; wall[i] is the position
+	 * of the ith piercing of a room's outer wall by a tunnel
+	 */
+	struct loc *wall;
 
-    /*!< Array of tunnel grids */
-    int tunn_n;
-    struct loc *tunn;
+	/** Total number, so far, of grids generated in tunnels */
+	int tunn_n;
+	/**
+	 * An array of z_info->tunn_grid_max elements; tunn[i] is the position
+	 * of the ith grid in tunnel
+	 */
+	struct loc *tunn;
 
-    /*!< Number of grids in each block (vertically) */
-    int block_hgt;
+	/** Vertical dimension, in grids, for each block */
+	int block_hgt;
 
-    /*!< Number of grids in each block (horizontally) */
-    int block_wid;
+	/** Horizontal dimension, in grids, for each block */
+	int block_wid;
 
-    /*!< Number of blocks along each axis */
-    int row_blocks;
-    int col_blocks;
+	/** Number of blocks along the vertical axis */
+	int row_blocks;
+	/** Number of blocks along the horizontal axis */
+	int col_blocks;
 
-    /*!< Array of which blocks are used */
-    bool **room_map;
+	/**
+	 * Array of arrays; the first dimension has row_blocks elements;
+	 * room_map[i] has col_blocks elements; room_map[i][j] will be true
+	 * if the block in the ith row and jth column has been used; otherwise,
+	 * it will be false
+	 */
+	bool **room_map;
 
-    /*!< Number of pits/nests on the level */
-    int pit_num;
+	/** Number of pits/nests on the level */
+	int pit_num;
 
-    /*!< Current pit profile in use */
-    struct pit_profile *pit_type;
+	/** Current pit profile in use */
+	struct pit_profile *pit_type;
 
-    /*!< Info for connecting to persistent levels */
-    struct connector *join;
+	/** Info for connecting to persistent levels */
+	struct connector *join;
 
-    /*!< Info for avoiding conflicts with persistent levels two away */
-    struct connector *one_off_above;
-    struct connector *one_off_below;
+	/**
+	 * Info for avoiding conflicts with persistent level two levels before
+	 */
+	struct connector *one_off_above;
+	/**
+	 * Info for avoiding conflicts with persistent level two levels after
+	 */
+	struct connector *one_off_below;
 
-    /*!< The connection information to use for the next staircase room */
-    struct connector *curr_join;
+	/** The connection information to use for the next staircase room */
+	struct connector *curr_join;
 
-    /*!< The number of staircase rooms */
-    int nstair_room;
+	/** The number of staircase rooms */
+	int nstair_room;
 
-    /*!< Whether or not this is a quest level */
-    bool quest;
+	/** Whether or not this is a quest level */
+	bool quest;
 
-    /*!< Whether or not persistent levels are being used */
-    bool persist;
+	/** Whether or not persistent levels are being used */
+	bool persist;
 
-    /*!< Whether or not forced descent is being used */
-    bool forced_descent;
+	/** Whether or not forced descent is being used */
+	bool forced_descent;
 };
 
 
+/**
+ * Input parameters for the tunneling algorithm:  see build_tunnel()
+ */
 struct tunnel_profile {
-    const char *name;
-    int rnd; /*!< % chance of choosing random direction */
-    int chg; /*!< % chance of changing direction */
-    int con; /*!< % chance of extra tunneling */
-    int pen; /*!< % chance of placing doors at room entrances */
-    int jct; /*!< % chance of doors at tunnel junctions */
+	const char *name;
+			/**< Currently unused */
+	int rnd;	/**< % chance of choosing random direction */
+	int chg;	/**< % chance of changing direction */
+	int con;	/**< % chance of extra tunneling */
+	int pen;	/**< % chance of placing doors at room entrances */
+	int jct;	/**< % chance of doors at tunnel junctions */
 };
 
+/**
+ * Input parameters for the algorithm to insert veins of rock in a level:
+ * see build_streamer()
+ */
 struct streamer_profile {
-    const char *name;
-    int den; /*!< Density of streamers */
-    int rng; /*!< Width of streamers */
-    int mag; /*!< Number of magma streamers */
-    int mc;  /*!< 1/chance of treasure per magma */
-    int qua; /*!< Number of quartz streamers */
-    int qc;  /*!< 1/chance of treasure per quartz */
+	const char *name;	/**< Currently unused */
+	int den;		/**< Density of streamers */
+	int rng;		/**< Width of streamers */
+	int mag;		/**< Number of magma streamers */
+	int mc;			/**< 1/chance of treasure per magma */
+	int qua;		/**< Number of quartz streamers */
+	int qc;			/**< 1/chance of treasure per quartz */
 };
 
-/*
- * cave_builder is a function pointer which builds a level.
+/**
+ * A function pointer to build a level
  */
 typedef struct chunk * (*cave_builder) (struct player *p, int h, int w,
 		const char **p_error);
 
 
+/**
+ * A type of random level that can be built by cave_generate()
+ */
 struct cave_profile {
-    struct cave_profile *next;
+	struct cave_profile *next;
 
-    const char *name;
-    cave_builder builder;	/*!< Function used to build the level */
-    int block_size;			/*!< Default height and width of dungeon blocks */
-    int dun_rooms;			/*!< Number of rooms to attempt */
-    int dun_unusual;		/*!< Level/chance of unusual room */
-    int max_rarity;			/*!< Max number of room generation rarity levels */
-    int n_room_profiles;	/*!< Number of room profiles */
-    struct tunnel_profile tun;		/*!< Used to build tunnels */
-    struct streamer_profile str;	/*!< Used to build mineral streamers*/
-    struct room_profile *room_profiles;	/*!< Used to build rooms */
-    int min_level;			/*!< Shallowest level to use this profile */
-    int alloc;				/*!< Allocation weight for this profile */
+	const char *name;	/**< Used for diagnostic messages and
+					get_level_profile_index_from_name()
+					(currently only used by statistics
+					collected from a debugging command);
+					to best satifsy those uses, use
+					a unique name for each profile */
+	cave_builder builder;	/**< Function used to build the level */
+	int block_size;		/**< Default height and width of dungeon blocks */
+	int dun_rooms;		/**< Number of rooms to attempt */
+	int dun_unusual;	/**< Controls the chance of getting rooms whose
+					rarity is greater than 0; for the
+					classic, modified, and moria generators,
+					the desired rarity for a room starts
+					out at zero and is boosted by one if
+					a randint0(dun_unusual) roll is less
+					than 50 + (depth of the level / 2) */
+	int max_rarity;		/**< Maximum number of rarity levels for rooms
+					with this profile */
+	int n_room_profiles;	/**< The number of room types, each with
+					with a profile in room_profiles,
+					configured for this profile */
+	struct tunnel_profile tun;
+				/**< Tunnel building parameters for this
+					profile */
+	struct streamer_profile str;
+				/**< Mineral streamer parameters for this
+					profile */
+	struct room_profile *room_profiles;
+				/**< Array (also traversable as linked list)
+					of n_room_profiles elements with
+					the room types configured for this
+					profile */
+	int min_level;		/**< Shallowest level to use this profile */
+	int alloc;		/**< Allocation weight for this profile */
 };
 
 
 /**
- * room_builder is a function pointer which builds rooms in the cave given
- * anchor coordinates.
+ * A function pointer which builds rooms in the cave given anchor coordinates
  */
 typedef bool (*room_builder) (struct chunk *c, struct loc centre, int rating);
 
 
 /**
- * This tracks information needed to generate the room, including the room's
- * name and the function used to build it.
+ * A type of room configured for use by a random level generator
  */
 struct room_profile {
-    struct room_profile *next;
+	struct room_profile *next;
 
-    const char *name;
-    room_builder builder;	/*!< Function used to build fixed size rooms */
-    int rating;				/*!< Extra control for template rooms */
-    int height, width;		/*!< Space required in grids */
-    int level;				/*!< Minimum dungeon level */
-    bool pit;				/*!< Whether this room is a pit/nest or not */
-    int rarity;				/*!< How unusual this room is */
-    int cutoff;				/*!< Upper limit of 1-100 roll for room gen */
+	const char *name;	/**< The name of the room type; used for
+					diagnostic messages,
+					get_room_builder_index_from_name(), and
+					get_room_builder_name_from_index() */
+	room_builder builder;	/**< Function used to build this type of room */
+	int rating;		/**< Passed as the last argument to builder;
+					only build_template() does not ignore
+					that argument; in build_template(), it
+					selects from the rooms in
+					room_template.txt which have that
+					rating value */
+	int height;		/**< Maximum vertical space, in grids,
+					required by a room of this type */
+	int width;		/**< Maximum horizontal space, in grids,
+					required by a room of this type */
+	int level;		/**< Minimum dungeon level where this type of
+					room can appear */
+	bool pit;		/**< If true, a successful room of this type
+					should count against the level's
+					maximum number of pits and nests */
+	int rarity;		/**< The minimum rarity level needed to select
+					this type of room */
+	int cutoff;		/**< For each room, the level builder generates
+					randint0(100) roll; if the value of that
+					roll is less than cutoff, this type
+					of room may be used for the room */
 };
 
 
-/*
- * Information about vault generation
+/**
+ * A room layout configured by vault.txt
  */
 struct vault {
-    struct vault *next; /*!< Pointer to next vault template */
+	struct vault *next;	/**< Pointer to next vault template */
 
-    char *name;         /*!< Vault name */
-    char *text;         /*!< Grid by grid description of vault layout */
+	char *name;		/**< Vault name */
+	char *text;		/**< At most hgt * wid characters will be
+					accessed from text and a null character
+					that occurs earlier than that will
+					mean the remaining grids in the vault
+					will remain what they were in the level;
+					when there is no earlier terminating
+					null character, text[i * wid + j]
+					specifies the contents at the ith row
+					and jth column of the vault */
 
-    char *typ;			/*!< Vault type */
+	char *typ;		/**< Vault type; to be used it must match
+					one of these hardwired strings:
+					"Interesting room", "Lesser vault",
+					"Lesser vault (new)", "Medium vault",
+					"Medium vault (new)", "Greater vault",
+					or "Greater vault (new)" */
 
-    bitflag flags[ROOMF_SIZE];	/*!< Vault flags */
+	bitflag flags[ROOMF_SIZE];
+				/**< ROOMF_x flags relevant for this vault */
 
-    uint8_t rat;		/*!< Vault rating */
+	uint8_t rat;		/**< Successfully building this vault boosts
+					the monster rating of the level by
+					rat (that is in additition to whatever
+					the monsters in the vault contribute
+					to the monster rating) */
 
-    uint8_t hgt;		/*!< Vault height */
-    uint8_t wid;		/*!< Vault width */
+	uint8_t hgt;		/**< Vertical extent, in grids, of the vault */
+	uint8_t wid;		/**< Horizontal extent, in grids, of the vault */
 
-    uint8_t min_lev;		/*!< Minimum allowable level, if specified. */
-    uint8_t max_lev;		/*!< Maximum allowable level, if specified. */
+	uint8_t min_lev;	/**< Minimum dungeon level that can include
+					this vault */
+	uint8_t max_lev;	/**< Maximum dungeon level that can include
+					this vault */
 };
 
 
 
 /**
- * Information about template room generation
+ * A room layout configured by room_template.txt
  */
 struct room_template {
-    struct room_template *next; /*!< Pointer to next room template */
+	struct room_template *next;
+				/**< Pointer to next room template */
 
-    char *name;         /*!< Room name */
-    char *text;         /*!< Grid by grid description of room layout */
+	char *name;		/**< Room name */
+	char *text;		/**< At most hgt * wid characters will be
+					accessed from text and a null character
+					that occurs earlier than that will
+					mean the remaining grids in the room
+					will remain what they were in the level;
+					when there is no earlier terminating
+					null character, text[i * wid + j]
+					specifies the contents at the ith row
+					and jth column of the room */
 
-    bitflag flags[ROOMF_SIZE];	/*!< Room flags */
+	bitflag flags[ROOMF_SIZE];
+				/**< ROOMF_x flags relevant for this template */
 
-    uint8_t typ;		/*!< Room type */
+	uint8_t typ;		/**< Room type; currently a template will
+					only be used if typ is one */
 
-    uint8_t rat;		/*!< Room rating */
+	uint8_t rat;		/**< Room rating; a template will only be
+					used if rat matches that rating
+					value specified for the room profile
+					building the rooms */
 
-    uint8_t hgt;		/*!< Room height */
-    uint8_t wid;		/*!< Room width */
-    uint8_t dor;		/*!< Random door options */
-    uint8_t tval;		/*!< tval for objects in this room */
+	uint8_t hgt;		/**< Vertical extent, in grids, of the room */
+	uint8_t wid;		/**< Horizontal extent, in grids, of the room */
+	uint8_t dor;		/**< Number of types of random doors;
+					builder rolls randint1(dor) and the
+					locations marked with '1', '2, '3', '4',
+					'5' or '6' in the layout that match
+					the roll have a secret door; the other
+					such locations have a granite wall */
+	uint8_t tval;		/**< tval for objects placed by '[' in the
+					template's layout */
 };
 
 /**
- * Constants for working with random symmetry transforms
+ * Bit flag for get_random_symmetry_transform()'s flags argument:
+ * do not impose additional restrictions on the type of transform
  */
 #define SYMTR_FLAG_NONE (0)
+/**
+ * Bit flag for get_random_symmetry_transform()'s flags argument:  do not
+ * allow rotations
+ */
 #define SYMTR_FLAG_NO_ROT (1)
+/**
+ * Bit flag for get_random_symmetry_transform()'s flags argument:  do not
+ * allow reflections
+ */
 #define SYMTR_FLAG_NO_REF (2)
+/**
+ * Bit flag for get_random_symmetry_transform()'s flags argument:  require
+ * a reflection
+ */
 #define SYMTR_FLAG_FORCE_REF (4)
+/**
+ * The allocation weight to use in get_random_symmetry_transform() for a
+ * transformation that is to receive a full weighting; since there are eight
+ * possible transformations and an int is used to store the accumulated weight,
+ * 8 * SYMTR_MAX_WEIGHT must be less than or equal to INT_MAX; if
+ * SYMTR_MAX_WEIGHT is evenly divisible by 64, calc_default_transpose_weight()
+ * will return SYMTR_MAX_WEIGHT when the height and width are the same
+ */
 #define SYMTR_MAX_WEIGHT (32768)
 
 extern struct dun_data *dun;

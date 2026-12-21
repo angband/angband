@@ -20,43 +20,69 @@
 
 #include "h-basic.h"
 
-/**
- * Default graphic modes
- */
+/** No graphics; always available */
 #define GRAPHICS_NONE           0
 
 
 /**
- * Specifications for graphics modes.
- * 
- * grafID:      ID of tile set should be >0 and unique for anything new.
- * alphablend:  Bool whether or not the tileset needs alpha blending.
- * overdrawRow: Row in the file where tiles in that row or lower draw the tile
- *              above as well.
- * overdrawMax: Row in the file where tiles in that row or above draw the tile
- *              above as well.
- * cell_width:  Width of an individual tile in pixels.
- * cell_height: Height of an individual tile in pixels.
- * pref:        Value of ANGBAND_GRAF variable.
- * file:        Name of PNG file (if any).
- * menuname:    Name of the tileset in menu.
+ * A graphics mode configured from lib/tiles/list.txt.
  */
 typedef struct _graphics_mode {
 	struct _graphics_mode *pNext;
+	/** The identifier for this mode */
 	uint8_t grafID;
+	/** If non-zero, this mode needs alpha blending */
 	uint8_t alphablend;
+	/**
+	 * If overdrawRow is not zero, the rows, overdrawRow, overdrawRow + 2,
+	 * ..., overdrawMax correspond to the lower halves of tiles that are
+	 * double the standard height.  The corresponding upper half of such a
+	 * tile is in same column within the tileset as the lower half but in
+	 * the previous row.
+	 */
 	uint8_t overdrawRow;
+	/**
+	 * If overdrawRow is not zero, the rows, overdrawRow, overdrawRow + 2,
+	 * ..., overdrawMax correspond to the lower halves of tiles that are
+	 * double the standard height.  The corresponding upper half of such a
+	 * tile is in same column within the tileset as the lower half but in
+	 * the previous row.
+	 */
 	uint8_t overdrawMax;
+	/** Width, in pixels, of each individual tile */
 	uint16_t cell_width;
+	/** Height, in pixels, of each individual tile */
 	uint16_t cell_height;
+	/** The full directory name with the files for this mode */
 	char path[256];
+	/**
+	 * "none" or the leaf file name for the preference file to use with
+	 * this mode
+	 */
 	char pref[32];
+	/**
+	 * "" or the leaf file name, if any, for the image file with the tile
+	 * set for this mode
+	 */
 	char file[32];
+	/**
+	 * The name to use for this mode when prompting the player to choose a
+	 * mode
+	 */
 	char menuname[32];
 } graphics_mode;
 
+/**
+ * An array (also traversible as a linked list) of the graphics modes
+ * configured by lib/tiles/list.txt and a final element corresponding to the
+ * mode for GRAPHICS_NONE
+ */
 extern graphics_mode *graphics_modes;
+/**
+ * If not NULL, points to the structure describing the current graphics mode
+ */
 extern graphics_mode *current_graphics_mode;
+/** The largest identifier value from the configured graphics modes */
 extern int graphics_mode_high_id;
 
 bool init_graphics_modes(void);
