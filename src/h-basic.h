@@ -12,7 +12,7 @@
 #ifndef INCLUDED_H_BASIC_H
 #define INCLUDED_H_BASIC_H
 
-/**
+/*
  * Include autoconf autodetections, otherwise try to autodetect ourselves
  */
 #ifdef HAVE_CONFIG_H
@@ -25,7 +25,7 @@
 #  define HAVE_STDbool_H
 # endif
 
-/**
+/*
  * Everyone except RISC OS has fcntl.h and sys/stat.h
  */
 #define HAVE_FCNTL_H
@@ -33,7 +33,7 @@
 
 #endif /* HAVE_CONFIG_H */
 
-/**
+/*
  * Extract the "WINDOWS" flag from the compiler
  */
 # if defined(_Windows) || defined(__WINDOWS__) || \
@@ -44,7 +44,7 @@
 #  endif
 # endif
 
-/**
+/*
  * Define UNIX if our OS is UNIXy
  */
 #if !defined(WINDOWS) && !defined(GAMEBOY) && !defined(NDS)
@@ -54,7 +54,7 @@
 #  define HAVE_DIRENT_H
 # endif
 
-/**
+/*
  * May need to be tightened:  without autoconf.h assume all Unixes have mkdir(),
  * sigaction(), and sigprocmask().
  */
@@ -70,7 +70,7 @@
 
 #endif
 
-/**
+/*
  * Every system seems to use its own symbol as a path separator.
  *
  * Default to the standard Unix slash, but attempt to change this
@@ -82,7 +82,9 @@
  * code should handle shifting Angband filenames to platform ones. XXX
  */
 #undef PATH_SEP
+/** The path separator for the system as a string constant */
 #define PATH_SEP "/"
+/** The path separator for the system as a character constant */
 #define PATH_SEPC '/'
 
 #ifdef WINDOWS
@@ -93,7 +95,7 @@
 #endif
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Include the library header files
  * ------------------------------------------------------------------------ */
@@ -103,7 +105,7 @@
 #undef _GNU_SOURCE
 #define _GNU_SOURCE
 
-/** ANSI C headers **/
+/* ANSI C headers */
 #include <ctype.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -121,7 +123,7 @@
 #include <wchar.h>
 #include <wctype.h>
 
-/** POSIX headers **/
+/* POSIX headers */
 #ifdef UNIX
 # include <pwd.h>
 # include <sys/stat.h>
@@ -134,7 +136,7 @@
 #define ATTRIBUTE(x)
 #endif
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Define the basic game types
  * ------------------------------------------------------------------------ */
@@ -146,14 +148,19 @@
 
 typedef int errr;
 
-/** Debugging macros ***/
-
+/** Debugging macro that expands to "x" */
 #define DSTRINGIFY(x) #x
+/** Debugging macro that expands to "x" */
 #define DSTRING(x)    DSTRINGIFY(x)
+/**
+ * Debugging macro that expands to "source_file:source_line: " where
+ * source_file and source_line are substituted with what is appropriate for
+ * the line with the macro
+ */
 #define DHERE         __FILE__ ":" DSTRING(__LINE__) ": "
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Basic math macros
  * ------------------------------------------------------------------------ */
@@ -165,14 +172,39 @@ typedef int errr;
 #undef SGN
 #undef CMP
 
+/**
+ * Evaluates to the smaller of a and b; accesses each argument multiple times
+ * so this is unsafe to use if either argument contains ++ or --
+ */
 #define MIN(a,b)	(((a) > (b)) ? (b)  : (a))
+/**
+ * Evaluates to the larger of a and b; accesses each argument multiple times
+ * so this is unsafe to use if either argument contains ++ or --
+ */
 #define MAX(a,b)	(((a) < (b)) ? (b)  : (a))
+/**
+ * Evaluates to the absolute value of a; beware that on most systems (those
+ * using two's complement representation for signed integers) ABS(a) will either
+ * overflow or return a itself when a is equal to INT_MIN or LONG_MIN; accesses
+ * the argument multiple times so this unsafe to use if that argument uses ++
+ * or --
+ */
 #define ABS(a)		(((a) < 0)   ? (-(a)) : (a))
+/**
+ * Evaluates to -1 if a is negative, 0 if a is 0, or 1 if a is positive;
+ * access the argument multiple times so this is unsafe to use if that argument
+ * uses ++ or --
+ */
 #define SGN(a)		(((a) < 0)   ? (-1) : ((a) != 0))
+/**
+ * Evaluates to -1 if a is less than, 0 if a equals b, or 1 if a is greater
+ * than b; accesses both arguments multiple times to this is unsafe to use if
+ * either argument contains ++ or --
+ */
 #define CMP(a,b) ((a) < (b) ? -1 : ((b) < (a) ? 1 : 0))
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Useful fairly generic macros
  * ------------------------------------------------------------------------ */
@@ -183,19 +215,30 @@ typedef int errr;
  */
 #define N_ELEMENTS(a) (sizeof(a) / sizeof((a)[0]))
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Some hackish character manipulation
  * ------------------------------------------------------------------------ */
 
 
 /**
- * Note that all "index" values must be "lowercase letters", while
- * all "digits" must be "digits".
+ * Convert a lower case letter to its zero-based index in English's
+ * alphabetical order for a to z
  */
 #define A2I(X)	((X) - 'a')
+/**
+ * Convert a zero-based index in English's alphabetical order for a to z to
+ * the corresponding character code
+ */
 #define I2A(X)	((X) + 'a')
+/**
+ * Convert a decimal digit character (i.e '0', '1', ....) to its corresponding
+ * numeric value
+ */
 #define D2I(X)	((X) - '0')
+/**
+ * Convert a value in [0, 9] to the corresponding decimal digit character
+ */
 #define I2D(X)	((X) + '0')
 
 #endif /* INCLUDED_H_BASIC_H */

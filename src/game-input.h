@@ -22,21 +22,51 @@
 #include "cmd-core.h"
 #include "player.h"
 
+/** Bit flag for get_item()'s mode argument:  allow equipped items */
+#define USE_EQUIP     0x0001
+/** Bit flag for get_item()'s mode argument:  allow items in the pack */
+#define USE_INVEN     0x0002
+/** Bit flag for get_item()'s mode argument:  allow items on the floor */
+#define USE_FLOOR     0x0004
+/** Bit flag for get_item()'s mode argument:  allow items in the quiver */
+#define USE_QUIVER    0x0008
 /**
- * Bit flags for get_item() function
+ * Bit flag for get_item()'s mode argument:  skip confirmation triggered by
+ * an inscription that includes "!*"
  */
-#define USE_EQUIP     0x0001	/* Allow equip items */
-#define USE_INVEN     0x0002	/* Allow inven items */
-#define USE_FLOOR     0x0004	/* Allow floor items */
-#define USE_QUIVER    0x0008	/* Allow quiver items */
-#define IS_HARMLESS   0x0010	/* Ignore generic warning inscriptions */
-#define SHOW_PRICES   0x0020	/* Show item prices in item lists */
-#define SHOW_FAIL     0x0040 	/* Show device failure in item lists */
-#define SHOW_QUIVER   0x0080	/* Show quiver summary when in inventory */
-#define SHOW_EMPTY    0x0100	/* Show empty slots in equipment display */
-#define QUIVER_TAGS   0x0200	/* 0-9 are quiver slots when selecting */
-#define SHOW_RECHARGE 0x0400	/* Show item recharge failure in item lists */
-#define SHOW_THROWING 0x0800	/* Show inventory/quiver/floor throwables*/
+#define IS_HARMLESS   0x0010
+/** Bit flag for get_item()'s mode argument:  show item prices in item lists */
+#define SHOW_PRICES   0x0020
+/**
+ * Bit flag for get_item()'s mode argument:  show device failure chance in item
+ * lists
+ */
+#define SHOW_FAIL     0x0040
+/**
+ * Bit flag for get_item()'s mode argument:  show summary of the quiver when
+ * displaying the inventory
+ */
+#define SHOW_QUIVER   0x0080
+/**
+ * Bit flag for get_item()'s mode argument:  show empty slots when displaying
+ * the equipment
+ */
+#define SHOW_EMPTY    0x0100
+/**
+ * Bit flag for get_item()'s mode arugment:  0 through 9 are quiver slots
+ * when selecting
+ */
+#define QUIVER_TAGS   0x0200
+/**
+ * Bit flag for get_item()'s mode argument:  show recharge failure in item
+ * lists
+ */
+#define SHOW_RECHARGE 0x0400
+/**
+ * Bit flag for get_item()'s mode argument:  show throwables from inventory,
+ * quiver, or floor in a single list
+ */
+#define SHOW_THROWING 0x0800
 
 
 extern bool (*get_string_hook)(const char *prompt, char *buf, size_t len);
