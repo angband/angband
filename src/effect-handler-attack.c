@@ -1185,6 +1185,8 @@ bool effect_handler_DESTRUCTION(effect_handler_context_t *context)
 	/* Big area of affect */
 	for (grid.y = (py - r); grid.y <= (py + r); grid.y++) {
 		for (grid.x = (px - r); grid.x <= (px + r); grid.x++) {
+			bitflag *info;
+
 			/* Skip illegal grids */
 			if (!square_in_bounds_fully(cave, grid)) continue;
 
@@ -1194,15 +1196,17 @@ bool effect_handler_DESTRUCTION(effect_handler_context_t *context)
 			/* Stay in the circle of death */
 			if (k > r) continue;
 
+			info = square_info(cave, grid);
+
 			/* Lose room and vault */
-			sqinfo_off(square(cave, grid)->info, SQUARE_ROOM);
-			sqinfo_off(square(cave, grid)->info, SQUARE_VAULT);
+			sqinfo_off(info, SQUARE_ROOM);
+			sqinfo_off(info, SQUARE_VAULT);
 
 			/* Forget completely */
 			if (!square_isbright(cave, grid)) {
-				sqinfo_off(square(cave, grid)->info, SQUARE_GLOW);
+				sqinfo_off(info, SQUARE_GLOW);
 			}
-			sqinfo_off(square(cave, grid)->info, SQUARE_SEEN);
+			sqinfo_off(info, SQUARE_SEEN);
 			square_forget(cave, grid);
 			square_remove_all_traps(player->cave, grid);
 			square_light_spot(cave, grid);
@@ -1338,6 +1342,8 @@ bool effect_handler_EARTHQUAKE(effect_handler_context_t *context)
 	/* Check around the epicenter */
 	for (offset.y = -r; offset.y <= r; offset.y++) {
 		for (offset.x = -r; offset.x <= r; offset.x++) {
+			bitflag *info;
+
 			/* Extract the location */
 			struct loc grid = loc_sum(centre, offset);
 
@@ -1347,15 +1353,17 @@ bool effect_handler_EARTHQUAKE(effect_handler_context_t *context)
 			/* Skip distant grids */
 			if (distance(centre, grid) > r) continue;
 
+			info = square_info(cave, grid);
+
 			/* Lose room and vault */
-			sqinfo_off(square(cave, grid)->info, SQUARE_ROOM);
-			sqinfo_off(square(cave, grid)->info, SQUARE_VAULT);
+			sqinfo_off(info, SQUARE_ROOM);
+			sqinfo_off(info, SQUARE_VAULT);
 
 			/* Forget completely */
 			if (!square_isbright(cave, grid)) {
-				sqinfo_off(square(cave, grid)->info, SQUARE_GLOW);
+				sqinfo_off(info, SQUARE_GLOW);
 			}
-			sqinfo_off(square(cave, grid)->info, SQUARE_SEEN);
+			sqinfo_off(info, SQUARE_SEEN);
 			square_forget(cave, grid);
 			square_remove_all_traps(player->cave, grid);
 			square_light_spot(cave, grid);

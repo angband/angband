@@ -120,7 +120,7 @@ void map_info(struct loc grid, struct grid_data *g)
 		bool lit = square_islit(cave, grid);
 
 		g->in_view = true;
-		if (sqinfo_has(square(cave, grid)->info, SQUARE_CLOSE_PLAYER)) {
+		if (sqinfo_has(square_info(cave, grid), SQUARE_CLOSE_PLAYER)) {
 			if (player_has(player, PF_UNLIGHT) &&
 					player->state.cur_light <= 1) {
 				g->lighting = (lit) ?
@@ -277,7 +277,7 @@ static void cave_light(struct point_set *ps)
 	/* Apply flag changes */
 	for (i = 0; i < ps->n; i++)	{
 		/* Perma-Light */
-		sqinfo_on(square(cave, ps->pts[i])->info, SQUARE_GLOW);
+		sqinfo_on(square_info(cave, ps->pts[i]), SQUARE_GLOW);
 	}
 
 	/* Process the grids */
@@ -324,7 +324,7 @@ static void cave_unlight(struct point_set *ps)
 
 		/* Darken the grid... */
 		if (!square_isbright(cave, ps->pts[i])) {
-			sqinfo_off(square(cave, ps->pts[i])->info, SQUARE_GLOW);
+			sqinfo_off(square_info(cave, ps->pts[i]), SQUARE_GLOW);
 		}
 
 		/* ...but dark-loving characters remember them */
@@ -428,7 +428,8 @@ void wiz_light(struct chunk *c, struct player *p, bool full)
 					struct loc a_grid = loc_sum(grid, ddgrid_ddd[i]);
 
 					/* Perma-light the grid */
-					sqinfo_on(square(c, a_grid)->info, SQUARE_GLOW);
+					sqinfo_on(square_info(c, a_grid),
+						SQUARE_GLOW);
 
 					/* Memorize normal features */
 					if (!square_isfloor(c, a_grid) || 
@@ -499,7 +500,8 @@ void wiz_dark(struct chunk *c, struct player *p, bool full)
 					struct loc a_grid = loc_sum(grid, ddgrid_ddd[i]);
 
 					/* Perma-darken the grid */
-					sqinfo_off(square(c, a_grid)->info, SQUARE_GLOW);
+					sqinfo_off(square_info(c, a_grid),
+						SQUARE_GLOW);
 
 					/* Memorize normal features */
 					if (!square_isfloor(c, a_grid) || 
@@ -574,10 +576,10 @@ void cave_illuminate(struct chunk *c, bool daytime)
 
 			/* Only interesting grids at night */
 			if (daytime || !square_isfloor(c, grid)) {
-				sqinfo_on(square(c, grid)->info, SQUARE_GLOW);
+				sqinfo_on(square_info(c, grid), SQUARE_GLOW);
 				if(light) square_memorize(c, grid);
 			} else if (!square_isbright(c, grid)) {
-				sqinfo_off(square(c, grid)->info, SQUARE_GLOW);
+				sqinfo_off(square_info(c, grid), SQUARE_GLOW);
 				/* Like cave_unlight(), forget "boring" grids */
 				if (square_isfloor(c, grid))
 					square_forget(c, grid);
@@ -594,7 +596,7 @@ void cave_illuminate(struct chunk *c, bool daytime)
 				continue;
 			for (i = 0; i < 8; i++) {
 				struct loc a_grid = loc_sum(grid, ddgrid_ddd[i]);
-				sqinfo_on(square(c, a_grid)->info, SQUARE_GLOW);
+				sqinfo_on(square_info(c, a_grid), SQUARE_GLOW);
 				square_memorize(c, a_grid);
 			}
 		}
@@ -617,9 +619,9 @@ void cave_illuminate(struct chunk *c, bool daytime)
 void expose_to_sun(struct chunk *c, struct loc grid, bool daytime)
 {
 	if (daytime || !square_isfloor(c, grid)) {
-		sqinfo_on(square(c, grid)->info, SQUARE_GLOW);
+		sqinfo_on(square_info(c, grid), SQUARE_GLOW);
 	} else if (!square_isbright(c, grid)) {
-		sqinfo_off(square(c, grid)->info, SQUARE_GLOW);
+		sqinfo_off(square_info(c, grid), SQUARE_GLOW);
 	}
 }
 

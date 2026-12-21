@@ -55,7 +55,7 @@ int teardown_tests(void *state) {
 static void reset_square(void) {
 	square_remove_all_traps(cave, player->grid);
 	square_remove_all_traps(player->cave, player->grid);
-	sqinfo_wipe(square(cave, player->grid)->info);
+	sqinfo_wipe(square_info(cave, player->grid));
 	square_set_feat(cave, player->grid, FEAT_MORE);
 	square_forget(cave, player->grid);
 	player->timed[TMD_BLIND] = 0;
@@ -198,7 +198,7 @@ static int test_remembered_trap(void *state) {
 		return 1;
 
 	/* Changes outside the player's view do not change remembered traps. */
-	sqinfo_off(square(cave, player->grid)->info, SQUARE_SEEN);
+	sqinfo_off(square_info(cave, player->grid), SQUARE_SEEN);
 	square_remove_all_traps(cave, player->grid);
 	notnull(square_trap(player->cave, player->grid));
 	return check_known_trap(kind);

@@ -439,12 +439,14 @@ static void mark_wasseen(struct chunk *c)
 	/* Save the old "view" grids for later */
 	for (grid.y = 0; grid.y < c->height; grid.y++) {
 		for (grid.x = 0; grid.x < c->width; grid.x++) {
+			bitflag *info = square_info(c, grid);
+
 			if (square_isseen(c, grid)) {
-				sqinfo_on(square(c, grid)->info, SQUARE_WASSEEN);
-				sqinfo_off(square(c, grid)->info, SQUARE_SEEN);
+				sqinfo_on(info, SQUARE_WASSEEN);
+				sqinfo_off(info, SQUARE_SEEN);
 			}
-			sqinfo_off(square(c, grid)->info, SQUARE_VIEW);
-			sqinfo_off(square(c, grid)->info, SQUARE_CLOSE_PLAYER);
+			sqinfo_off(info, SQUARE_VIEW);
+			sqinfo_off(info, SQUARE_CLOSE_PLAYER);
 		}
 	}
 }
@@ -730,14 +732,21 @@ static void calc_lighting(struct chunk *c, struct player *p)
 static void become_viewable(struct chunk *c, struct loc grid, struct player *p,
 							bool close)
 {
+	bitflag *info;
+
 	/* Already viewable, nothing to do */
 	if (square_isview(c, grid)) return;
 
-	/* Add the grid to the view, make seen if it's close enough to the player */
-	sqinfo_on(square(c, grid)->info, SQUARE_VIEW);
+	info = square_info(c, grid);
+
+	/*
+	 * Add the grid to the view, make seen if it's close enough to the
+	 * player
+	 */
+	sqinfo_on(info, SQUARE_VIEW);
 	if (close) {
-		sqinfo_on(square(c, grid)->info, SQUARE_SEEN);
-		sqinfo_on(square(c, grid)->info, SQUARE_CLOSE_PLAYER);
+		sqinfo_on(info, SQUARE_SEEN);
+		sqinfo_on(info, SQUARE_CLOSE_PLAYER);
 	}
 
 	/* Mark lit grids, and walls near to them, as seen */
@@ -751,10 +760,10 @@ static void become_viewable(struct chunk *c, struct loc grid, struct player *p,
 			gc.y = (grid.y < p->grid.y) ? (grid.y + 1)
 				: (grid.y > p->grid.y) ? (grid.y - 1) : grid.y;
 			if (square_islit(c, gc)) {
-				sqinfo_on(square(c, grid)->info, SQUARE_SEEN);
+				sqinfo_on(info, SQUARE_SEEN);
 			}
 		} else {
-			sqinfo_on(square(c, grid)->info, SQUARE_SEEN);
+			sqinfo_on(info, SQUARE_SEEN);
 		}
 	}
 }
@@ -834,12 +843,13 @@ static void update_view_one(struct chunk *c, struct loc grid, struct player *p)
  */
 static void update_one(struct chunk *c, struct loc grid, struct player *p)
 {
+	bitflag *info = square_info(c, grid);
 	bool is_seen;
 
 	/* Remove view if blind */
 	if (p->timed[TMD_BLIND]) {
-		sqinfo_off(square(c, grid)->info, SQUARE_SEEN);
-		sqinfo_off(square(c, grid)->info, SQUARE_CLOSE_PLAYER);
+		sqinfo_off(info, SQUARE_SEEN);
+		sqinfo_off(info, SQUARE_CLOSE_PLAYER);
 		is_seen = false;
 	} else {
 		is_seen = square_isseen(c, grid);
@@ -853,7 +863,7 @@ static void update_one(struct chunk *c, struct loc grid, struct player *p)
 			/* Square went from unseen -> seen */
 			if (square_isfeel(c, grid)) {
 				c->feeling_squares++;
-				sqinfo_off(square(c, grid)->info, SQUARE_FEEL);
+				sqinfo_off(info, SQUARE_FEEL);
 				/*
 				 * Don't display feeling if it will display
 				 * for the new level
@@ -868,12 +878,12 @@ static void update_one(struct chunk *c, struct loc grid, struct player *p)
 			square_note_spot(c, grid);
 			square_light_spot(c, grid);
 		} else {
-			sqinfo_off(square(c, grid)->info, SQUARE_WASSEEN);
+			sqinfo_off(info, SQUARE_WASSEEN);
 		}
 	} else if (square_wasseen(c, grid)) {
 		/* Square went from seen -> unseen */
 		square_light_spot(c, grid);
-		sqinfo_off(square(c, grid)->info, SQUARE_WASSEEN);
+		sqinfo_off(info, SQUARE_WASSEEN);
 	}
 }
 
@@ -891,11 +901,11 @@ void update_view(struct chunk *c, struct player *p)
 	calc_lighting(c, p);
 
 	/* Assume we can view the player grid */
-	sqinfo_on(square(c, p->grid)->info, SQUARE_VIEW);
+	sqinfo_on(square_info(c, p->grid), SQUARE_VIEW);
 	if (p->state.cur_light > 0 || square_islit(c, p->grid) ||
 		player_has(p, PF_UNLIGHT)) {
-		sqinfo_on(square(c, p->grid)->info, SQUARE_SEEN);
-		sqinfo_on(square(c, p->grid)->info, SQUARE_CLOSE_PLAYER);
+		sqinfo_on(square_info(c, p->grid), SQUARE_SEEN);
+		sqinfo_on(square_info(c, p->grid), SQUARE_CLOSE_PLAYER);
 	}
 	/*
 	 * If the player is blind or has no light and in terrain that was

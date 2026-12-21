@@ -421,16 +421,14 @@ bool square_ismemorybad(struct chunk *c, struct loc grid) {
  * True if the square is marked
  */
 bool square_ismark(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_MARK);
+	return sqinfo_has(square_info(c, grid), SQUARE_MARK);
 }
 
 /**
  * True if the square is lit
  */
 bool square_isglow(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_GLOW);
+	return sqinfo_has(square_info(c, grid), SQUARE_GLOW);
 }
 
 /**
@@ -439,144 +437,126 @@ bool square_isglow(struct chunk *c, struct loc grid) {
  * This doesn't say what kind of square it is, just that it is part of a vault.
  */
 bool square_isvault(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_VAULT);
+	return sqinfo_has(square_info(c, grid), SQUARE_VAULT);
 }
 
 /**
  * True if the square is part of a room.
  */
 bool square_isroom(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_ROOM);
+	return sqinfo_has(square_info(c, grid), SQUARE_ROOM);
 }
 
 /**
  * True if the square has been seen by the player
  */
 bool square_isseen(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_SEEN);
+	return sqinfo_has(square_info(c, grid), SQUARE_SEEN);
 }
 
 /**
  * True if the cave square is currently viewable by the player
  */
 bool square_isview(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_VIEW);
+	return sqinfo_has(square_info(c, grid), SQUARE_VIEW);
 }
 
 /**
  * True if the cave square was seen before the current update
  */
 bool square_wasseen(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_WASSEEN);
+	return sqinfo_has(square_info(c, grid), SQUARE_WASSEEN);
 }
 
 /**
  * True if cave square is a feeling trigger square 
  */
 bool square_isfeel(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_FEEL);
+	return sqinfo_has(square_info(c, grid), SQUARE_FEEL);
 }
 
 /**
  * True if the square has a known trap
  */
 bool square_istrap(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_TRAP);
+	return sqinfo_has(square_info(c, grid), SQUARE_TRAP);
 }
 
 /**
  * True if the square has an unknown trap
  */
 bool square_isinvis(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_INVIS);
+	return sqinfo_has(square_info(c, grid), SQUARE_INVIS);
 }
 
 /**
  * True if cave square is an inner wall (generation)
  */
 bool square_iswall_inner(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_WALL_INNER);
+	return sqinfo_has(square_info(c, grid), SQUARE_WALL_INNER);
 }
 
 /**
  * True if cave square is an outer wall (generation)
  */
 bool square_iswall_outer(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_WALL_OUTER);
+	return sqinfo_has(square_info(c, grid), SQUARE_WALL_OUTER);
 }
 
 /**
  * True if cave square is a solid wall (generation)
  */
 bool square_iswall_solid(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_WALL_SOLID);
+	return sqinfo_has(square_info(c, grid), SQUARE_WALL_SOLID);
 }
 
 /**
  * True if cave square has monster restrictions (generation)
  */
 bool square_ismon_restrict(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_MON_RESTRICT);
+	return sqinfo_has(square_info(c, grid), SQUARE_MON_RESTRICT);
 }
 
 /**
  * True if cave square can't be teleported from by the player
  */
 bool square_isno_teleport(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_NO_TELEPORT);
+	return sqinfo_has(square_info(c, grid), SQUARE_NO_TELEPORT);
 }
 
 /**
  * True if cave square can't be magically mapped by the player
  */
 bool square_isno_map(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_NO_MAP);
+	return sqinfo_has(square_info(c, grid), SQUARE_NO_MAP);
 }
 
 /**
  * True if cave square can't be detected by player ESP
  */
 bool square_isno_esp(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_NO_ESP);
+	return sqinfo_has(square_info(c, grid), SQUARE_NO_ESP);
 }
 
 /**
  * True if cave square is marked for projection processing
  */
 bool square_isproject(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_PROJECT);
+	return sqinfo_has(square_info(c, grid), SQUARE_PROJECT);
 }
 
 /**
  * True if cave square has been detected for traps
  */
 bool square_isdtrap(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_DTRAP);
+	return sqinfo_has(square_info(c, grid), SQUARE_DTRAP);
 }
 
 /**
  * True if cave square is inappropriate to place stairs
  */
 bool square_isno_stairs(struct chunk *c, struct loc grid) {
-	assert(square_in_bounds(c, grid));
-	return sqinfo_has(square(c, grid)->info, SQUARE_NO_STAIRS);
+	return sqinfo_has(square_info(c, grid), SQUARE_NO_STAIRS);
 }
 
 
@@ -1009,6 +989,15 @@ struct trap *square_trap(struct chunk *c, struct loc grid)
 }
 
 /**
+ * Get the square flags for a position in the given chunk.
+ */
+bitflag *square_info(struct chunk *c, struct loc grid)
+{
+	assert(square_in_bounds(c, grid));
+	return c->squares[grid.y][grid.x].info;
+}
+
+/**
  * Return true if the given object is on the floor at this grid
  */
 bool square_holds_object(struct chunk *c, struct loc grid, struct object *obj) {
@@ -1248,7 +1237,7 @@ void square_set_feat(struct chunk *c, struct loc grid, int feat)
 
 	/* Light bright terrain */
 	if (feat_is_bright(feat)) {
-		sqinfo_on(square(c, grid)->info, SQUARE_GLOW);
+		sqinfo_on(square_info(c, grid), SQUARE_GLOW);
 	}
 
 	/* Make the new terrain feel at home */
@@ -1261,9 +1250,11 @@ void square_set_feat(struct chunk *c, struct loc grid, int feat)
 		square_light_spot(c, grid);
 	} else {
 		/* Make sure no incorrect wall flags set for dungeon generation */
-		sqinfo_off(square(c, grid)->info, SQUARE_WALL_INNER);
-		sqinfo_off(square(c, grid)->info, SQUARE_WALL_OUTER);
-		sqinfo_off(square(c, grid)->info, SQUARE_WALL_SOLID);
+		bitflag *info = square_info(c, grid);
+
+		sqinfo_off(info, SQUARE_WALL_INNER);
+		sqinfo_off(info, SQUARE_WALL_OUTER);
+		sqinfo_off(info, SQUARE_WALL_SOLID);
 	}
 }
 
@@ -1572,9 +1563,9 @@ void square_forget(struct chunk *c, struct loc grid) {
 }
 
 void square_mark(struct chunk *c, struct loc grid) {
-	sqinfo_on(square(c, grid)->info, SQUARE_MARK);
+	sqinfo_on(square_info(c, grid), SQUARE_MARK);
 }
 
 void square_unmark(struct chunk *c, struct loc grid) {
-	sqinfo_off(square(c, grid)->info, SQUARE_MARK);
+	sqinfo_off(square_info(c, grid), SQUARE_MARK);
 }

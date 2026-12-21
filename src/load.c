@@ -1395,7 +1395,6 @@ static int rd_dungeon_aux(struct chunk **c)
 		rd_byte(&tmp8u);
 		while (tmp8u != 0xff) {
 			struct connector *current = mem_zalloc(sizeof *current);
-			current->info = mem_zalloc(square_size * sizeof(bitflag));
 			current->grid.x = tmp8u;
 			rd_byte(&tmp8u);
 			current->grid.y = tmp8u;
@@ -1543,6 +1542,14 @@ int rd_dungeon(void)
 	rd_u16b(&py);
 	rd_u16b(&px);
 	rd_byte(&square_size);
+
+	if (square_size > SQUARE_SIZE) {
+		note(format("Size of an array of square flags in the save file "
+			"(%lu) is larger than in the game (%lu)",
+			(unsigned long)square_size,
+			(unsigned long)SQUARE_SIZE));
+		return 1;
+	}
 
 	/* Only if the player's alive */
 	if (player->is_dead)
