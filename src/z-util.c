@@ -134,6 +134,56 @@ char *utf8_fskip(char *s, size_t n, char *lim)
 }
 
 /**
+ * Count the bytes needed to advance a pointer to a UTF-8 buffer by a given
+ * number of Unicode code points.
+ *
+ * \param s Points to a position in a UTF-8 buffer.
+ * \param n Is the number of code points to skip over.
+ * \param lim If not NULL, is the limit for how far to advance.
+ * \param nleft Will, if not NULL, be dereferenced and set to the number of
+ * code points remaining to be advanced when the function returns.
+ * \return If s could be advanced by n code points without exceeding the limit
+ * imposed by lim, encountering a null byte, or overflowing the return value,
+ * then return the number of bytes consumed to advance by n code points.
+ * Otherwise, the number of bytes skipped over when the abnormal termination
+ * condition was detected will be returned.  In particular, the return value, r,
+ * will satisfy one of the following for an abnormal termination:
+ * - r will be lim - s if the limit imposed by lim would be exceeded
+ * - s[r] will be zero if a null byte was encountered
+ * - r will be SIZE_MAX if the return value would have overflowed
+ * If n is zero, the returned value may be non-zero when s does not point to
+ * the start of a code point.
+ */
+size_t utf8_fcount(const char *s, size_t n, const char *lim, size_t *nleft)
+{
+	size_t n_out = 0;
+
+	while (1) {
+		int n_cp = 0;
+
+		if ((*s & 0xc0) != 0x80) {
+			/* It is not marked as a continuation byte. */
+			if (n == 0 || *s == 0) {
+				if (nleft) {
+					*nleft = n;
+				}
+				return n_out;
+			}
+			n_cp = 1;
+		}
+		if (s == lim || n_out == SIZE_MAX) {
+			if (nleft) {
+				*nleft = n;
+			}
+			return n_out;
+		}
+		n -= n_cp;
+		++n_out;
+		++s;
+	}
+}
+
+/**
  * Decrement a pointer to a UTF-8 buffer by a given number of Unicode code
  * points.
  * \param s Is the pointer to decrement.
@@ -159,6 +209,51 @@ char *utf8_rskip(char *s, size_t n, char *lim)
 		if (s == lim) {
 			return NULL;
 		}
+		--s;
+	}
+}
+
+/**
+ * Count the number of bytes needed to back up by the given number of Unicode
+ * code points in a UTF-8 buffer.
+ *
+ * \param s Points to a position in a UTF-8 buffer.
+ * \param n Is the number of code points to back up.
+ * \param lim Is the limit for how far to back up.  Must not be NULL.
+ * \param nleft Will, if not NULL, be derefenced and set to the number of
+ * Unicode code points remaining to back up when the function returns.
+ * \return If n code points backed up over without exceeding lim or overflowing
+ * the return value, the returned value is the number of bytes consumed to
+ * back up by the n code points.  Otherwise, the returned value is s - lim
+ * if the limit imposed by lim would have been exceeded or SIZE_MAX if the
+ * return values would overflow.  If n is zero, the return value may different
+ * than zero if s does not point to the start of a code point.
+ */
+size_t utf8_rcount(const char *s, size_t n, const char *lim, size_t *nleft)
+{
+	size_t n_out = 0;
+
+	while (1) {
+		int n_cp = 0;
+
+		if ((*s & 0xc0) != 0x80) {
+			/* It is not marked as a continuation byte. */
+			if (n == 0) {
+				if (nleft) {
+					*nleft = 0;
+				}
+				return n_out;
+			}
+			n_cp = 1;
+		}
+		if (s == lim || n_out == SIZE_MAX) {
+			if (nleft) {
+				*nleft = n;
+			}
+			return n_out;
+		}
+		n -= n_cp;
+		++n_out;
 		--s;
 	}
 }

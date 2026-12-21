@@ -486,9 +486,8 @@ bool msg_flag;
  */
 void display_message(game_event_type unused, game_event_data *data, void *user)
 {
+	size_t nm;
 	int n;
-	char *t;
-	char buf[1024];
 	uint8_t color;
 	int w, h;
 
@@ -515,10 +514,16 @@ void display_message(game_event_type unused, game_event_data *data, void *user)
 	if (!msg_flag) message_column = 0;
 
 	/* Message Length */
-	n = (msg ? strlen(msg) : 0);
+	nm = utf8_strlen(msg);
+
+	/* Paranoia */
+	if (nm > (size_t)(INT_MAX - message_column)) {
+		return;
+	}
+	n = (int)nm;
 
 	/* Flush when requested or needed */
-	if (message_column && (!msg || ((message_column + n) > (w - 8)))) {
+	if (message_column && message_column + n > w - 8) {
 		/* Flush */
 		if (message_column <= w - 8) {
 			msg_flush(message_column);
@@ -531,61 +536,63 @@ void display_message(game_event_type unused, game_event_data *data, void *user)
 		msg_flag = false;
 	}
 
-	/* No message */
-	if (!msg) return;
-
-	/* Paranoia */
-	if (n > 1000) return;
-
-	/* Copy it */
-	my_strcpy(buf, msg, sizeof(buf));
-
-	/* Analyze the buffer */
-	t = buf;
-
 	/* Get the color of the message */
 	color = message_type_color(type);
 
 	/* Split message */
 	while (message_column + n > w - 1) {
 		/* Default split */
-		int split = MAX(w - 8 - message_column, 0);
-		int check = split;
-		char oops;
+		int ns = MAX(w - 8 - message_column, 0);
+		size_t split, nleft;
+
+		split = utf8_fcount(msg, ns, NULL, &nleft);
+		/*
+		 * There is n (> w - 1 - message_column) code points left.
+		 * Should have been able to go forward by w - 8 -
+		 * message_column.
+		 */
+		if (nleft) {
+			assert(0);
+			return;
+		}
 
 		/* Find the rightmost split point */
-		while (check > MAX(w / 2 - message_column, 0)) {
-			--check;
-			if (t[check] == ' ') {
-				split = check;
+		while (ns > MAX(w / 2 - message_column, 0)) {
+			size_t nb = utf8_rcount(msg + split, 1, msg, &nleft);
+
+			/*
+			 * Advanced by at least one code point so should be
+			 * able to go back by one.
+			 */
+			if (nleft) {
+				assert(0);
+				return;
+			}
+			assert(nb <= split);
+			split -= nb;
+			--ns;
+			if (msg[split] == ' ') {
 				break;
 			}
 		}
 
-		/* Save the split character */
-		oops = t[split];
-
-		/* Split the message */
-		t[split] = '\0';
-
 		/* Display part of the message */
-		Term_putstr(message_column, 0, split, color, t);
+		Term_putstr(message_column, 0, ns, color, msg);
 
 		/* Flush it */
-		msg_flush(message_column + split + 1);
-
-		/* Restore the split character */
-		t[split] = oops;
+		msg_flush(message_column + ns + 1);
 
 		/* Insert a space */
-		t[--split] = ' ';
+		Term_putstr(0, 0, 1, color, " ");
 
-		/* Prepare to recurse on the rest of "buf" */
-		t += split; n -= split; message_column = 0;
+		/* Prepare to recurse on the rest of the message */
+		msg += split;
+		n -= ns;
+		message_column = 1;
 	}
 
 	/* Display the tail of the message */
-	Term_putstr(message_column, 0, n, color, t);
+	Term_putstr(message_column, 0, n, color, msg);
 
 	/* Remember the message */
 	msg_flag = true;

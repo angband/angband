@@ -83,6 +83,91 @@ static int test_utf8_fskip(void *state) {
 	ok;
 }
 
+static int test_utf8_fcount(void *state) {
+	/*
+	 * dollar sign (U+0024; 1 byte as UTF-8), cent sign (U+00A2; 2 bytes
+	 * as UTF-8)), euro sign (U+20AC; 3 bytes as UTF-8), gothic letter
+	 * hwair (U+10348; 4 bytes as UTF-8), and Shavian letter hung
+	 * (U+10459; 4 bytes as UTF-8).
+	 */
+	char buffer[] = "$¢€𐍈𐑙";
+	size_t offsets[] = { 0, 1, 3, 6, 10, 14 };
+	size_t nskip, nleft, ulen, nlen;
+
+	nskip = utf8_fcount(buffer, 1, NULL, &nleft);
+	eq(nskip, offsets[1]);
+	eq(nleft, 0);
+	nskip = utf8_fcount(buffer, 1, NULL, NULL);
+	eq(nskip, offsets[1]);
+	nskip = utf8_fcount(buffer, 3, NULL, &nleft);
+	eq(nskip, offsets[3]);
+	eq(nleft, 0);
+	nskip = utf8_fcount(buffer, 3, NULL, NULL);
+	eq(nskip, offsets[3]);
+	/* Check case when advancing lands at terminating null. */
+	nskip = utf8_fcount(buffer, 5, NULL, &nleft);
+	eq(nskip, offsets[5]);
+	eq(nleft, 0);
+	nskip = utf8_fcount(buffer, 5, NULL, NULL);
+	eq(nskip, offsets[5]);
+	/* Check case where advancing would go past terminating null. */
+	nskip = utf8_fcount(buffer, 6, NULL, &nleft);
+	eq(nskip, offsets[5]);
+	eq(nleft, 1);
+	/*
+	 * Advancing zero should do nothing if already at the start of
+	 * a character.
+	 */
+	nskip = utf8_fcount(buffer + offsets[3], 0, NULL, &nleft);
+	eq(nskip, 0);
+	eq(nleft, 0);
+	nskip = utf8_fcount(buffer + offsets[3], 0, NULL, NULL);
+	eq(nskip, 0);
+	/*
+	 * Advancing zero should go to the next character if in the middle
+	 * of a character.
+	 */
+	nskip = utf8_fcount(buffer + offsets[3] + 1, 0, NULL, &nleft);
+	eq(nskip, offsets[4] - offsets[3] - 1);
+	eq(nleft, 0);
+	nskip = utf8_fcount(buffer + offsets[3] + 1, 0, NULL, NULL);
+	eq(nskip, offsets[4] - offsets[3] - 1);
+	/*
+	 * Check cases where limit is imposed on advance:  limit has no
+	 * effect, advance ends on the limit, and advance tries to go
+	 * past limit.
+	 */
+	nskip = utf8_fcount(buffer, 1, buffer + offsets[3], &nleft);
+	eq(nskip, offsets[1]);
+	eq(nleft, 0);
+	nskip = utf8_fcount(buffer, 1, buffer + offsets[3], NULL);
+	eq(nskip, offsets[1]);
+	nskip = utf8_fcount(buffer, 3, buffer + offsets[3], &nleft);
+	eq(nskip, offsets[3]);
+	eq(nleft, 0);
+	nskip = utf8_fcount(buffer, 3, buffer + offsets[3], NULL);
+	eq(nskip, offsets[3]);
+	nskip = utf8_fcount(buffer, 4, buffer + offsets[3], &nleft);
+	eq(nskip, offsets[3]);
+	eq(nleft, 1);
+	nskip = utf8_fcount(buffer, 4, buffer + offsets[3], NULL);
+	eq(nskip, offsets[3]);
+
+	/*
+	 * utf8_fcount(buffer, SIZE_MAX, NULL, NULL) should give the same
+	 * result as strlen(buffer).
+	 */
+	nskip = utf8_fcount(buffer, SIZE_MAX, NULL, &nleft);
+	nlen = strlen(buffer);
+	ulen = utf8_strlen(buffer);
+	eq(nskip, nlen);
+	eq(nleft, SIZE_MAX - ulen);
+	nskip = utf8_fcount(buffer, SIZE_MAX, NULL, NULL);
+	eq(nskip, nlen);
+
+	ok;
+}
+
 static int test_utf8_rskip(void *state) {
 	/*
 	 * dollar sign (U+0024; 1 byte as UTF-8), cent sign (U+00A2; 2 bytes
@@ -113,6 +198,61 @@ static int test_utf8_rskip(void *state) {
 	 */
 	require(utf8_rskip(buffer + offsets[4] + 2, 0, buffer) ==
 		buffer + offsets[4]);
+
+	ok;
+}
+
+static int test_utf8_rcount(void *state) {
+	/*
+	 * dollar sign (U+0024; 1 byte as UTF-8), cent sign (U+00A2; 2 bytes
+	 * as UTF-8)), euro sign (U+20AC; 3 bytes as UTF-8), gothic letter
+	 * hwair (U+10348; 4 bytes as UTF-8), and Shavian letter hung
+	 * (U+10459; 4 bytes as UTF-8).
+	 */
+	char buffer[] = "$¢€𐍈𐑙";
+	size_t offsets[] = { 0, 1, 3, 6, 10, 14 };
+	size_t nskip, nleft;
+
+	nskip = utf8_rcount(buffer + offsets[4], 1, buffer, &nleft);
+	eq(nskip, offsets[4] - offsets[3]);
+	eq(nleft, 0);
+	nskip = utf8_rcount(buffer + offsets[4], 1, buffer, NULL);
+	eq(nskip, offsets[4] - offsets[3]);
+	nskip = utf8_rcount(buffer + offsets[4], 3, buffer, &nleft);
+	eq(nskip, offsets[4] - offsets[1]);
+	eq(nleft, 0);
+	nskip = utf8_rcount(buffer + offsets[4], 3, buffer, NULL);
+	eq(nskip, offsets[4] - offsets[1]);
+	/* Check case where backtracking ends at the limit. */
+	nskip = utf8_rcount(buffer + offsets[4], 4, buffer, &nleft);
+	eq(nskip, offsets[4]);
+	eq(nleft, 0);
+	nskip = utf8_rcount(buffer + offsets[4], 4, buffer, NULL);
+	eq(nskip, offsets[4]);
+	/* Check case where backtracking would go past the limit. */
+	nskip = utf8_rcount(buffer + offsets[4], 5, buffer, &nleft);
+	eq(nskip, offsets[4]);
+	eq(nleft, 1);
+	nskip = utf8_rcount(buffer + offsets[4], 5, buffer, NULL);
+	eq(nskip, offsets[4]);
+	/*
+	 * Backtracking zero should do nothing if already at the start of
+	 * a character.
+	 */
+	nskip = utf8_rcount(buffer + offsets[4], 0, buffer, &nleft);
+	eq(nskip, 0);
+	eq(nleft, 0);
+	nskip = utf8_rcount(buffer + offsets[4], 0, buffer, &nleft);
+	eq(nskip, 0);
+	/*
+	 * Backtracking zero should get to the start of the character if
+	 * in the middle of that character.
+	 */
+	nskip = utf8_rcount(buffer + offsets[4] + 2, 0, buffer, &nleft);
+	eq(nskip, 2);
+	eq(nleft, 0);
+	nskip = utf8_rcount(buffer + offsets[4] + 2, 0, buffer, NULL);
+	eq(nskip, 2);
 
 	ok;
 }
@@ -241,7 +381,9 @@ const char *suite_name = "z-util/util";
 struct test tests[] = {
 	{ "utf8_clipto", test_alloc },
 	{ "utf8_fskip", test_utf8_fskip },
+	{ "utf8_fcount", test_utf8_fcount },
 	{ "utf8_rskip", test_utf8_rskip },
+	{ "utf8_rcount", test_utf8_rcount },
 	{ "utf32_to_utf8", test_utf32_to_utf8 },
 	{ "hex_str_to_int", test_hex_str_to_int },
 	{ "strunescape", test_strunescape },

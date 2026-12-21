@@ -87,10 +87,22 @@ void utf8_clipto(char *s, size_t n);
 char *utf8_fskip(char *s, size_t n, char *lim);
 
 /**
+ * Count the bytes needed to advance a pointer to a UTF-8 buffer by a given
+ * number of Unicode code points.
+ */
+size_t utf8_fcount(const char *s, size_t n, const char *lim, size_t *nleft);
+
+/**
  * Decrement a pointer to a UTF-8 buffer by a given number of Unicode code
  * points.
  */
 char *utf8_rskip(char *s, size_t n, char *lim);
+
+/**
+ * Count the bytes needed to back up by a given number of Unicode code points
+ * in a UTF-8 buffer.
+ */
+size_t utf8_rcount(const char *s, size_t n, const char *lim, size_t *nleft);
 
 /**
  * Convert a sequence of UTF-32 values, in the native byte order, to UTF-8.
