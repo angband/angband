@@ -946,6 +946,16 @@ static bool borg_think_dungeon_brave(void)
 
     /*** Flee (or leave) the level ***/
 
+    /* at low level and twitchy, just leave */
+    if (borg.trait[BI_CLEVEL] < 5 && borg.times_twitch > 3) {
+        borg.stair_more = true;
+        borg.stair_less = true;
+        if (!borg.goal.leaving && !borg.goal.fleeing) {
+            borg.goal.leaving = true;
+            borg_note("# Leaving (twitchy and low level)");
+        }
+    }
+
     /* Take stairs down */
     /* Usable stairs */
     if (borg_grids[borg.c.y][borg.c.x].feat == FEAT_MORE) {
@@ -2130,9 +2140,15 @@ bool borg_think_dungeon(void)
         /* Phase */
         if (borg_allow_teleport()
             && (borg_spell(PHASE_DOOR) || borg_activate_item(act_tele_phase)
-                || borg_read_scroll(sv_scroll_phase_door)
                 || borg_dimension_door(90) || borg_spell(TELEPORT_SELF)
                 || borg_spell(PORTAL) || borg_shadow_shift(90))) {
+            /* Success */
+            return true;
+        }
+
+        /* only use up scrolls if rich enough to buy more */
+        if ((borg_allow_teleport() && borg.trait[BI_GOLD] > 10000)
+            && borg_read_scroll(sv_scroll_phase_door)) {
             /* Success */
             return true;
         }
