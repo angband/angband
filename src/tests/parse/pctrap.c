@@ -279,12 +279,12 @@ static int test_destroy0(void *state) {
 	t = (struct chest_trap*)parser_priv(p);
 	notnull(t);
 	require(t->destroy);
-	/* A value of zero leaves the destroy field unchanged. */
+	/* A value of zero should leave the destroy field set to false. */
 	r = parser_parse(p, "destroy:0");
 	eq(r, PARSE_ERROR_NONE);
 	t = (struct chest_trap*)parser_priv(p);
 	notnull(t);
-	require(t->destroy);
+	require(!t->destroy);
 	ok;
 }
 
@@ -306,12 +306,12 @@ static int test_magic0(void *state) {
 	t = (struct chest_trap*)parser_priv(p);
 	notnull(t);
 	require(t->magic);
-	/* A value of zero leaves the magic field unchanged. */
+	/* A value of zero should leave the magic field set to false. */
 	r = parser_parse(p, "magic:0");
 	eq(r, PARSE_ERROR_NONE);
 	t = (struct chest_trap*)parser_priv(p);
 	notnull(t);
-	require(t->magic);
+	require(!t->magic);
 	ok;
 }
 
