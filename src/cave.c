@@ -343,7 +343,7 @@ const char *get_feat_code_name(int idx)
  * Allocate a new chunk of the world
  */
 struct chunk *cave_new(int height, int width) {
-	int y, x;
+	int y;
 
 	struct chunk *c = mem_zalloc(sizeof *c);
 	c->height = height;
@@ -355,9 +355,6 @@ struct chunk *cave_new(int height, int width) {
 	c->scent.grids = mem_zalloc(c->height * sizeof(uint16_t*));
 	for (y = 0; y < c->height; y++) {
 		c->squares[y] = mem_zalloc(c->width * sizeof(struct square));
-		for (x = 0; x < c->width; x++) {
-			c->squares[y][x].info = mem_zalloc(SQUARE_SIZE * sizeof(bitflag));
-		}
 		c->noise.grids[y] = mem_zalloc(c->width * sizeof(uint16_t));
 		c->scent.grids[y] = mem_zalloc(c->width * sizeof(uint16_t));
 	}
@@ -385,7 +382,6 @@ void cave_connectors_free(struct connector *join)
 		struct connector *current = join;
 
 		join = current->next;
-		mem_free(current->info);
 		mem_free(current);
 	}
 }
@@ -408,7 +404,6 @@ void cave_free(struct chunk *c) {
 
 	for (y = 0; y < c->height; y++) {
 		for (x = 0; x < c->width; x++) {
-			mem_free(c->squares[y][x].info);
 			if (c->squares[y][x].trap)
 				square_free_trap(c, loc(x, y));
 			if (c->squares[y][x].obj)

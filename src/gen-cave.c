@@ -1443,7 +1443,7 @@ static struct chunk *labyrinth_chunk(int depth, int h, int w, bool lit, bool sof
 			struct loc diag = next_grid(grid, DIR_SE);
 			sets[k_local] = k_local;
 			square_set_feat(c, diag, FEAT_FLOOR);
-			if (lit) sqinfo_on(square(c, diag)->info, SQUARE_GLOW);
+			if (lit) sqinfo_on(square_info(c, diag), SQUARE_GLOW);
 		}
 	}
 
@@ -1474,7 +1474,8 @@ static struct chunk *labyrinth_chunk(int depth, int h, int w, bool lit, bool sof
 			int sb = sets[b];
 			square_set_feat(c, next_grid(grid, DIR_SE), FEAT_FLOOR);
 			if (lit) {
-				sqinfo_on(square(c, next_grid(grid, DIR_SE))->info, SQUARE_GLOW);
+				sqinfo_on(square_info(c,
+					next_grid(grid, DIR_SE)), SQUARE_GLOW);
 			}
 			for (k = 0; k < n; k++) {
 				if (sets[k] == sb) sets[k] = sa;
@@ -2573,7 +2574,7 @@ static void town_gen_layout(struct chunk *c, struct player *p)
 		/* Turn off room illumination flag */
 		for (grid.y = 1; grid.y < c->height - 1; grid.y++) {
 			for (grid.x = 1; grid.x < c->width - 1; grid.x++) {
-				sqinfo_off(square(c, grid)->info, SQUARE_ROOM);
+				sqinfo_off(square_info(c, grid), SQUARE_ROOM);
 			}
 		}
 
