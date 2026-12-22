@@ -56,7 +56,6 @@ static int test_name0(void *state) {
 	notnull(e->name);
 	require(streq(e->name, "HURT"));
 	eq(e->power, 0);
-	eq(e->eval, 0);
 	null(e->desc);
 	eq(e->lore_attr, 0);
 	eq(e->lore_attr_resist, 0);
@@ -76,18 +75,6 @@ static int test_power0(void *state) {
 	e = (struct blow_effect*) parser_priv(p);
 	notnull(e);
 	eq(e->power, 30);
-	ok;
-}
-
-static int test_eval0(void *state) {
-	struct parser *p = (struct parser*) state;
-	enum parser_error r = parser_parse(p, "eval:10");
-	struct blow_effect *e;
-
-	eq(r, PARSE_ERROR_NONE);
-	e = (struct blow_effect*) parser_priv(p);
-	notnull(e);
-	eq(e->eval, 10);
 	ok;
 }
 
@@ -278,7 +265,7 @@ const char *suite_name = "parse/blowe";
 /*
  * test_missing_record_header0() has to be before test_name0(),
  * test_effect_type_bad0(), test_resist0(), and test_resist_bad0().
- * test_power0(), test_eval0(), test_desc0(), test_lore_color_base0(),
+ * test_power0(), test_desc0(), test_lore_color_base0(),
  * test_lore_color_resist0(), test_lore_color_immune0(), test_effect_type0(),
  * test_resist0(), test_lash_type0(), test_lash_type_bad0() have to be after
  * test_name0().
@@ -287,7 +274,6 @@ struct test tests[] = {
 	{ "missing_record_header0", test_missing_record_header0 },
 	{ "name0", test_name0 },
 	{ "power0", test_power0 },
-	{ "eval0", test_eval0 },
 	{ "desc0", test_desc0 },
 	{ "lore_color_base0", test_lore_color_base0 },
 	{ "lore_color_resist0", test_lore_color_resist0 },

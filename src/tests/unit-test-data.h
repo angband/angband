@@ -809,7 +809,6 @@ static char blow_effect_hurt_desc[16] = "attack";
 static struct blow_effect TEST_DATA test_blow_effect_hurt = {
 	.name = blow_effect_hurt_name,
 	.power = 40,
-	.eval = 0,
 	.desc = blow_effect_hurt_desc,
 	.next = NULL
 };
@@ -819,7 +818,6 @@ static char blow_effect_pois_desc[16] = "poison";
 static struct blow_effect TEST_DATA test_blow_effect_poison = {
 	.name = blow_effect_pois_name,
 	.power = 20,
-	.eval = 10,
 	.desc = blow_effect_pois_desc,
 	.next = NULL
 };
@@ -829,7 +827,6 @@ static char blow_effect_acid_desc[16] = "shoot acid";
 static struct blow_effect TEST_DATA test_blow_effect_acid = {
 	.name = blow_effect_acid_name,
 	.power = 20,
-	.eval = 20,
 	.desc = blow_effect_acid_desc,
 	.next = NULL
 };
@@ -839,7 +836,6 @@ static char blow_effect_elec_desc[16] = "electrify";
 static struct blow_effect TEST_DATA test_blow_effect_elec = {
 	.name = blow_effect_elec_name,
 	.power = 40,
-	.eval = 10,
 	.desc = blow_effect_elec_desc, 
 	.next = NULL
 };
@@ -849,7 +845,6 @@ static char blow_effect_fire_desc[16] = "burn";
 static struct blow_effect TEST_DATA test_blow_effect_fire = {
 	.name = blow_effect_fire_name,
 	.power = 40,
-	.eval = 10,
 	.desc = blow_effect_fire_desc,
 	.next = NULL
 };
@@ -859,7 +854,6 @@ static char blow_effect_cold_desc[16] = "freeze";
 static struct blow_effect TEST_DATA test_blow_effect_cold = {
 	.name = blow_effect_cold_name,
 	.power = 40,
-	.eval = 10,
 	.desc = blow_effect_cold_desc,
 	.next = NULL
 };
@@ -869,7 +863,6 @@ static char blow_effect_blind_desc[16] = "blind";
 static struct blow_effect TEST_DATA test_blow_effect_blind = {
 	.name = blow_effect_blind_name,
 	.power = 0,
-	.eval = 20,
 	.desc = blow_effect_blind_desc,
 	.next = NULL
 };

@@ -306,9 +306,11 @@ static enum parser_error parse_eff_power(struct parser *p) {
 }
 
 static enum parser_error parse_eff_eval(struct parser *p) {
-	struct blow_effect *eff = parser_priv(p);
-	assert(eff);
-	eff->eval = parser_getint(p, "eval");
+	struct parser_state s;
+
+	(void)parser_getstate(p, &s);
+	plog_fmt("Ignoring an obsolete eval directive at line %d of "
+		"blow_effects.txt", s.line);
 	return PARSE_ERROR_NONE;
 }
 
@@ -415,6 +417,11 @@ static struct parser *init_parse_eff(void) {
 	parser_setpriv(p, NULL);
 	parser_reg(p, "name str name", parse_eff_name);
 	parser_reg(p, "power int power", parse_eff_power);
+	/*
+	 * Only retained to issue a warning for copies of blow_effects.txt that
+	 * still have this directive.  Can be dropped when such copies should
+	 * generate an error rather than a warning.
+	 */
 	parser_reg(p, "eval int eval", parse_eff_eval);
 	parser_reg(p, "desc str desc", parse_eff_desc);
 	parser_reg(p, "lore-color-base sym color", parse_eff_lore_color);
