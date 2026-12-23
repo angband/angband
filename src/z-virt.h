@@ -15,15 +15,12 @@
 #include "h-basic.h"
 
 
-/**
- * Replacements for malloc() and friends that die on failure.
- */
 void *mem_alloc(size_t len);
 void *mem_zalloc(size_t len);
 void mem_free(void *p);
 void *mem_realloc(void *p, size_t len);
 
-/**
+/*
  * On NDS, we might need to allocate some data into external memory
  * with additional restrictions (no 8-bit writes). These "alt" methods
  * provide this; on other platforms, they are aliased.

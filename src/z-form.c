@@ -14,15 +14,6 @@
  *    This software may be copied and distributed for educational, research,
  *    and not for profit purposes provided that this copyright and statement
  *    are included in all such copies.  Other copyrights may also apply.
- */
-#include "z-form.h"
-#include "z-type.h"
-#include "z-util.h"
-#include "z-virt.h"
-
-
-/**
- * Here is some information about the routines in this file.
  *
  * In general, the following routines take a "buffer", a "max length",
  * a "format string", and some "arguments", and use the format string
@@ -128,10 +119,15 @@
  * For example: "format("%-.*s", i, txt)" will produce a string containing
  * the first "i" characters of "txt", left justified.
  */
+#include "z-form.h"
+#include "z-type.h"
+#include "z-util.h"
+#include "z-virt.h"
 
 
 /**
- * Basic "vararg" format function.
+ * Formats arguments, encapsulated in a va_list, into the given bounded-length
+ * buffer.
  *
  * This function takes a buffer, a max byte count, a format string, and
  * a va_list of arguments to the format string, and uses the format string
@@ -601,6 +597,9 @@ char *vformat(const char *fmt, va_list vp)
 	return (format_buf);
 }
 
+/**
+ * Releases the resources that may have been allocated by vformat() or format().
+ */
 void vformat_kill(void)
 {
 	mem_free(format_buf);
@@ -655,10 +654,8 @@ char *format(const char *fmt, ...)
 }
 
 
-
-
 /**
- * Vararg interface to plog()
+ * Vararg interface to plog(), using vformat()
  */
 void plog_fmt(const char *fmt, ...)
 {
@@ -679,9 +676,8 @@ void plog_fmt(const char *fmt, ...)
 }
 
 
-
 /**
- * Vararg interface to quit()
+ * Vararg interface to quit(), using vformat()
  */
 void quit_fmt(const char *fmt, ...)
 {
