@@ -29,24 +29,9 @@
 typedef size_t quark_t;
 
 
-/**
- * Return a quark for the string 'str'
- */
 quark_t quark_add(const char *str);
-
-/**
- * Return the string corresponding to the quark
- */
 const char *quark_str(quark_t q);
-
-/**
- * Initialise the quarks package
- */
 void quarks_init(void);
-
-/**
- * De-initialise the quarks package
- */
 void quarks_free(void);
 
 

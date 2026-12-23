@@ -74,7 +74,7 @@ size_t utf8_strlen(const char *s)
 }
 
 /**
- * Clip a null-terminated UTF-8 string 's' to 'n' unicode characters.
+ * Clip a null-terminated UTF-8 string `s` to `n` unicode characters.
  * e.g. utf8_clipto("example", 4) will clip after 'm', resulting in 'exam'.
  */
 void utf8_clipto(char *s, size_t n)
@@ -563,12 +563,11 @@ char *my_stristr(const char *string, const char *pattern)
 
 
 /**
- * The my_strcpy() function copies up to 'bufsize'-1 characters from 'src'
- * to 'buf' and NUL-terminates the result.  The 'buf' and 'src' strings may
- * not overlap.
+ * Copies up to `bufsize`-1 characters from `src` to `buf` and NUL-terminates
+ * the result.  The `buf` and `src` strings may not overlap.
  *
- * my_strcpy() returns strlen(src).  This makes checking for truncation
- * easy.  Example: if (my_strcpy(buf, src, sizeof(buf)) >= sizeof(buf)) ...;
+ * Returns strlen(src).  This makes checking for truncation easy.  Example:
+ * if (my_strcpy(buf, src, sizeof(buf)) >= sizeof(buf)) ...;
  *
  * This function should be equivalent to the strlcpy() function in BSD.
  */
@@ -593,14 +592,13 @@ size_t my_strcpy(char *buf, const char *src, size_t bufsize)
 
 
 /**
- * The my_strcat() tries to append a string to an existing NUL-terminated
- * string.
- * It never writes more characters into the buffer than indicated by 'bufsize'
- * and NUL-terminates the buffer.  The 'buf' and 'src' strings may not overlap.
+ * Tries to append a string to an existing NUL-terminated string.
  *
- * my_strcat() returns strlen(buf) + strlen(src).  This makes checking for
- * truncation easy.  Example:
- * if (my_strcat(buf, src, sizeof(buf)) >= sizeof(buf)) ...;
+ * It never writes more characters into the buffer than indicated by `bufsize`
+ * and NUL-terminates the buffer.  The `buf` and `src` strings may not overlap.
+ *
+ * Returns strlen(buf) + strlen(src).  This makes checking for truncation easy.
+ * Example:  if (my_strcat(buf, src, sizeof(buf)) >= sizeof(buf)) ...;
  *
  * This function should be equivalent to the strlcat() function in BSD.
  */
@@ -989,7 +987,7 @@ size_t text_wcslen(const wchar_t *s)
  */
 void (*plog_aux)(const char *) = NULL;
 
-/*
+/**
  * Print (or log) a "warning" message (ala "perror()")
  * Note the use of the (optional) "plog_aux" hook.
  */
@@ -1011,7 +1009,7 @@ void (*quit_aux)(const char *) = NULL;
 
 /**
  * Exit (ala "exit()").  If 'str' is NULL, do "exit(EXIT_SUCCESS)".
- * Otherwise, plog() 'str' and exit with an error code of -1.
+ * Otherwise, plog() 'str' and exit with an error code of EXIT_FAILURE.
  * But always use 'quit_aux', if set, before anything else.
  */
 void quit(const char *str)
@@ -2132,12 +2130,33 @@ struct my_rational my_rational_sum(const struct my_rational *a,
 	return my_rational_construct(resn, resd);
 }
 
+/**
+ * Sorts a packed array in place.
+ *
+ * \param base points to the start of the array.
+ * \param nmemb is the number of elements in base.
+ * \param smemb is the size, in bytes, of each element in base.
+ * \param comp implements a total ordering for the elements in the array.
+ * For a, b, and c in [base, (const char*)base + smemb, ...,
+ * (const char*)base + smemb * (size_t)(nmemb - 1)] the following conditions
+ * must be satisfied.  (*comp)(a, b) must return a negative value if a should
+ * appear before b, zero if a and b are equivalent for purposes of the ordering,
+ * and a positive value if a should appear after b.  If (*comp)(a, b) is less
+ * than zero, (*comp)(b, a) must be greater than zero.  If (*comp)(a, b) is
+ * zero, (*comp)(b, a) must be zero.  If (*comp)(a, b) is positive,
+ * (*comp)(b, a) must be negative.  (*comp)(a, a) must be zero.  If
+ * (*comp)(a, b) and (*comp)(b, c) have the same type of result (negative,
+ * zero, or positive), (*comp)(a, c) must also have that same type of result.
+ */
 void sort(void *base, size_t nmemb, size_t smemb,
 	  int (*comp)(const void *, const void *))
 {
 	qsort(base, nmemb, smemb, comp);
 }
 
+/**
+ * Compute a 32-bit hash from a NUL-terminated string.
+ */
 uint32_t djb2_hash(const char *str)
 {
 	uint32_t hash = 5381;

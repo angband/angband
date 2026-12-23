@@ -29,9 +29,12 @@
  */
 void *mem_alloc(size_t len)
 {
-	/* Note: standard malloc(3) returns a non-null pointer if passed
-	 * a length of 0. Not quite sure why Angband's wrapper has this
-	 * behavior. */
+	/* Note:  the behavior of malloc() when passed a size of zero is
+	 * implementation-defined:  either return NULL or return a non-NULL
+	 * pointer that should not be dereferenced and should be freed.
+	 * Angband enforces the former behavior regardless of what the
+	 * platform does.
+	 */
 	if (!len)
 		return NULL;
 
@@ -41,6 +44,13 @@ void *mem_alloc(size_t len)
 	return p;
 }
 
+/**
+ * Allocates `len` bytes of memory and guarantees that all the bytes are set to
+ * zero.
+ *
+ * Returns NULL if `len` is zero or a pointer to a block of memory of at
+ * least `len` bytes.  Does not return on out of memory.
+ */
 void *mem_zalloc(size_t len)
 {
 	void *mem = mem_alloc(len);
@@ -49,15 +59,32 @@ void *mem_zalloc(size_t len)
 	return mem;
 }
 
+/**
+ * Releases an allocation made by mem_alloc(), mem_zalloc(), or mem_realloc().
+ */
 void mem_free(void *p)
 {
 	free(p);
 }
 
+/**
+ * Reallocates a prior allocation, `p`, made by mem_alloc(), mem_zalloc(), or
+ * mem_realloc().  Functions identically to mem_alloc() when `p` is NULL.
+ *
+ * Returns NULL if `len` is zero (note that `p` is not freed in that case).
+ * Otherwise, returns a non-NULL pointer pointing to at least `len` bytes.
+ * When `p` is non-NULL as much of the contents as possible pointed to by `p`
+ * are preserved at the start of the block pointed to by the returned value,
+ * and, if a new block was required, `p` is freed.
+ */
 void *mem_realloc(void *p, size_t len)
 {
-	/* Note: standard realloc(3) frees if passed a size of 0, so this
-	 * wrapper has different behavior. */
+	/* Note: up to and including C17, the behavior of realloc() when passed
+	 * a zero length was implementation-defined (could return NULL and may
+	 * or may not free the passed in pointer or a non-NULL pointer that
+	 * should not be dereferenced could be returned).  For C23, the
+	 * behavior when a length of zero is used is undefined.
+	 */
 	if (!len)
 		return NULL;
 
@@ -88,11 +115,21 @@ char *string_make(const char *str)
 	return res;
 }
 
+/**
+ * Releases a string allocated by string_make() or string_append().
+ */
 void string_free(char *str)
 {
 	mem_free(str);
 }
 
+/**
+ * Reallocates s1 and fills it with the contents of s2 appended to the
+ * contents of s1.
+ *
+ * Returns NULL if s1 and s2 are NULL.  Is equivalent to string_make(s2) if
+ * s1 is NULL.  Simply returns s1 if s2 is NULL.
+ */
 char *string_append(char *s1, const char *s2)
 {
 	size_t len;

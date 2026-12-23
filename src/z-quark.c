@@ -28,6 +28,9 @@ static size_t alloc_quarks = 0;
 
 #define QUARKS_INIT	16
 
+/**
+ * Returns a quark for the string `str`.
+ */
 quark_t quark_add(const char *str)
 {
 	quark_t q;
@@ -48,11 +51,19 @@ quark_t quark_add(const char *str)
 	return q;
 }
 
+/**
+ * Returns the string corresponding to the quark.
+ *
+ * If the quark does not have a corresponding string, returns NULL.
+ */
 const char *quark_str(quark_t q)
 {
 	return (q >= nr_quarks ? NULL : quarks[q]);
 }
 
+/**
+ * Initialise the quarks package
+ */
 void quarks_init(void)
 {
 	nr_quarks = 1;
@@ -60,6 +71,9 @@ void quarks_init(void)
 	quarks = mem_zalloc(alloc_quarks * sizeof(char*));
 }
 
+/**
+ * De-initialize the quarks package.
+ */
 void quarks_free(void)
 {
 	size_t i;

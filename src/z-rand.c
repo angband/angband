@@ -53,7 +53,14 @@
 #define MAT0NEG(t, v) (v ^ (v << (-(t))))
 #define Identity(v) (v)
 
+/**
+ * Part of the state for the "complex" RNG:  i (as used in the paper describing
+ * the WELL algorithm) modulo the number of values in the state vector (32)
+ */
 uint32_t state_i = 0;
+/**
+ * The state vector for the "complex" RNG
+ */
 uint32_t STATE[RAND_DEG] = {0, 0, 0, 0, 0, 0, 0, 0,
 						0, 0, 0, 0, 0, 0, 0, 0,
 						0, 0, 0, 0, 0, 0, 0, 0,
@@ -91,7 +98,7 @@ static uint32_t WELLRNG1024a (void){
 bool Rand_quick = true;
 
 /**
- * The current "seed" of the simple RNG.
+ * The state of the simple RNG
  */
 uint32_t Rand_value;
 
@@ -127,6 +134,9 @@ void Rand_state_init(uint32_t seed)
 
 /**
  * Initialise the RNG
+ *
+ * Only acts if Rand_quick is true (that is its initial value) and sets
+ * Rand_quick to false in the process.
  */
 void Rand_init(void)
 {
@@ -327,7 +337,7 @@ int16_t Rand_normal(int mean, int stand)
  * We divide the imagined distribution into two halves, above and below the
  * mean, and then treat the bounds as if they are the given number of
  * standard deviations from the mean in the appropriate direction.  Note that
- * `stand_u` and `stand_l` are 10 times the number of standart deviations we
+ * `stand_u` and `stand_l` are 10 times the number of standard deviations we
  * are asking for.
  * The function chooses an integer from a normal distribution, and then scales
  * it to fit the target distribution.
@@ -350,8 +360,9 @@ int Rand_sample(int mean, int upper, int lower, int stand_u, int stand_l)
 	return mean + pick;
 }
 
+
 /**
- * Generates damage for "2d6" style dice rolls
+ * Emulate a number, `num`, of rolls using a dice with `sides` sides.
  */
 int damroll(int num, int sides)
 {
@@ -366,9 +377,10 @@ int damroll(int num, int sides)
 }
 
 
-
 /**
- * Calculation helper function for damroll
+ * Perform a calculation, based on what is in `dam_aspect` for a damage roll.
+ *
+ * Only uses the random number generator if `dam_aspect` is equal to RANDOMISE.
  */
 int damcalc(int num, int sides, aspect dam_aspect)
 {
@@ -479,7 +491,11 @@ int16_t m_bonus(int max, int level)
 
 
 /**
- * Calculation helper function for m_bonus
+ * Perform a calculation, based on what is in `bonus_aspect` for an
+ * enchantment bonus.
+ *
+ * Only uses the random number generator if `bonus_aspect` is equal to
+ * RANDOMISE.
  */
 int16_t m_bonus_calc(int max, int level, aspect bonus_aspect)
 {
@@ -497,7 +513,10 @@ int16_t m_bonus_calc(int max, int level, aspect bonus_aspect)
 
 
 /**
- * Calculation helper function for random_value structs
+ * Perform a calculation, based on what is in `rand_aspect`, of a random_value.
+ *
+ * Only uses the random number generator if `rand_aspect` is equal to
+ * RANDOMISE.
  */
 int randcalc(random_value v, int level, aspect rand_aspect)
 {
@@ -548,9 +567,9 @@ bool random_chance_check(random_chance c)
 
 /**
  * Scales a random chance to use the denominator provided in the scale argument
- * and returns the appropriate numerator. For example, a chance of 7 / 13 (53.8%)
- * with scale 100 would be 53. For extra integer precision, a scale of 1000 would
- * yield 538.
+ * and returns the appropriate numerator. For example, a chance of 7 / 13
+ * (53.8%) with scale 100 would be 53.  For extra integer precision, a scale
+ * of 1000 would yield 538.
  *
  * \param c The random_chance to scale
  * \param scale The scale by which the ratio is multiplied
@@ -565,6 +584,12 @@ int random_chance_scaled(random_chance c, int scale)
  *
  * \param val Is the percent of the maximum value that Rand_div() will
  * return.  val should be between 0 and 100, inclusive.
+ *
+ * Fixing the result Rand_div() fixes the results from Rand_normal(),
+ * damroll(), damcalc() (when the aspect it RANDOMISE), rand_range(),
+ * m_bonus_calc (when the aspect is RANDOMISE), randcalc() (when the aspect is
+ * RANDOMISE), random_chance_check(), randint0(), randint1(), rand_spread(),
+ * and one_in_().
  */
 void rand_fix(uint32_t val)
 {
@@ -573,8 +598,8 @@ void rand_fix(uint32_t val)
 }
 
 /**
- * Another simple RNG that does not use any of the above state
- * (so can be used without disturbing the game's RNG state)
+ * Generate a semi-random number from 0 to m - 1 in a way that does not
+ * perturb the state used by other calls.
  */
 uint32_t Rand_simple(uint32_t m)
 {
