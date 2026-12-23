@@ -252,17 +252,6 @@ typedef union
 						for the message */
 	} message;
 
-	struct
-	{
-		bool reset;
-		const char *hint;
-		int n_choices;
-		int initial_choice;
-		const char **choices;
-		const char **helptexts;
-		void *xtra;
-	} birthstage;
-
   	struct
 	{
 		const int *points;	/**< points[i] has the number of
