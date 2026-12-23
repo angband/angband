@@ -63,16 +63,23 @@
 #endif
 
 /**
- * Player info
+ * Player's user ID; only relevant to POSIX systems that use main.c and set
+ * there
  */
 int player_uid;
+/**
+ * Player's group ID; only relevant to POSIX systems that use main.c and set
+ * there
+ */
 int player_egid;
 
 
 
 
 /**
- * Drop permissions
+ * Drops privileges acquired by safe_setuid_grab().
+ *
+ * See safe_setuid_grab() for more details.
  */
 void safe_setuid_drop(void)
 {
@@ -93,7 +100,21 @@ void safe_setuid_drop(void)
 
 
 /**
- * Grab permissions
+ * Acquires enhanced privileges for file or directory access.
+ *
+ * This is used on multiuser systems when the game wants to gain access to a
+ * system-wide file like the high score file or a save file or to a
+ * directory handle for a directory containing the high score file or save
+ * files.  Current practice makes those directories only accessible to root
+ * or a process whose effective group ID is equal to what was configured when
+ * the game was installed.
+ *
+ * Because of that, the game must gain additional privileges by calling this
+ * function before attempting to open a file in the high score or save file
+ * directory, open a directory handle to those directories, or delete or move
+ * a file in those directories.  Once the file is open, directory handle is
+ * acquired, or file is deleted or moved, it is best practice to drop the
+ * extra additional privileges with safe_setuid_drop().
  */
 void safe_setuid_grab(void)
 {
@@ -168,10 +189,18 @@ static void path_process(char *buf, size_t len, size_t *cur_len,
 
 
 /**
- * Create a new path string by appending a 'leaf' to 'base'.
+ * Create a new path string by appending the appropriate path separator and
+ * `leaf` to `base`.
  *
- * On Unixes, we convert a tidle at the beginning of a basename to mean the
- * directory, complicating things a little, but better now than later.
+ * If the result, with NUL-termination, would be longer than `len` bytes, the
+ * result is truncated and NUL-terminated to fit.
+ *
+ * Returns the length in bytes, without the terminating NUL, of the new path.
+ *
+ * On Unixes, converts a tilde at the beginning of `base` to mean a home
+ * directory ("~/" is the home directory of the current user; the "~xxxx/"
+ * is the home directory for the user named "xxxx"), complicating things a
+ * little, but better now than later.
  */
 size_t path_build(char *buf, size_t len, const char *base, const char *leaf)
 {
@@ -218,6 +247,28 @@ size_t path_build(char *buf, size_t len, const char *base, const char *leaf)
 	return cur_len;
 }
 
+/**
+ * Converts `path_in` to an absolute path without redundant path separators.
+ *
+ * \param buf is the buffer to hold the result.  If len is greater than zero,
+ * it will always be NUL-terminated.  buf may be NULL if len is zero.
+ * \param len is the size, in bytes, of the buffer.
+ * \param path_in is the NUL-terminated string with the path to normalize.
+ * \param trailing_sep will, if true, cause the normalized path to end with
+ * a path separator if it does not already have one.
+ * \param req_len will, if not NULL, be dereferenced and set to the required
+ * buffer size needed to compute the normalized result or to zero if it was
+ * not possible to compute the normalized result.
+ * \param root_len will, if not NULL, be dereferenced and set to the length,
+ * in bytes, of the root portion (the part that will always remain after
+ * repeatedly going up the directory tree) of the path or to zero if it was
+ * not possbile to compute the normalized result.
+ * \return zero if the normalization operation succeeded and the untruncated
+ * result was stored in buf.  Returns 1 if the normalized result was truncated.
+ * Returns 2 if the normalized result could not be determined.
+ *
+ * On Unixes, deals with a leading tilde to represent a home directory.
+ */
 int path_normalize(char *buf, size_t len, const char *path_in,
 		bool trailing_sep, size_t *req_len, size_t *root_len)
 {
@@ -828,11 +879,10 @@ struct ang_file
 };
 
 
-
-/** Utility functions **/
-
 /**
- * Delete file 'fname'.
+ * Deletes the file named `fname`.
+ *
+ * \return true if successful and false otherwise.
  */
 bool file_delete(const char *fname)
 {
@@ -845,7 +895,14 @@ bool file_delete(const char *fname)
 }
 
 /**
- * Move file 'fname' to 'newname'.
+ * Renames the file named `fname` to `newname`.
+ *
+ * \return true if successful and false otherwise.
+ *
+ * This uses the standard C library routine, rename().  With that routine,
+ * what happens if `newname` already exists is implementation-defined.  For
+ * POSIX systems, what was at `newname` will be unlinked.  On POSIX systems,
+ * both `fname` and `newname` must refer to locations in the same file system.
  */
 bool file_move(const char *fname, const char *newname)
 {
@@ -861,7 +918,17 @@ bool file_move(const char *fname, const char *newname)
 
 
 /**
- * Decide whether a file exists or not.
+ * Returns true if the file named `fname` exists and false otherwise.
+ *
+ * If `fname` refers to a directory, the results are implementation-dependent.
+ * When stat() is used, files and directories are treated the same.  When
+ * Windows' GetFileAttributes() is used and `fname` refers to a directory,
+ * this function will return false.
+ *
+ * Besides the directory/file distinction, when this function indicates that a
+ * file does not exist, that may indicate other issues (permissions, I/O error
+ * accessing the file system, ...) which prevented getting the file's
+ * properties.
  */
 
 #if defined(HAVE_STAT)
@@ -947,7 +1014,10 @@ void file_get_tempfile(char *filename, size_t max, const char *base,
 }
 
 /**
- * Return true if first is newer than second, false otherwise.
+ * Return true if the file named `first` has been modified more recently
+ * than the file named `second`.  Returns false otherwise.
+ *
+ * On systems that do not have stat(), this function always returns false.
  */
 bool file_newer(const char *first, const char *second)
 {
@@ -968,28 +1038,43 @@ bool file_newer(const char *first, const char *second)
 }
 
 
-
-
-/** File-handle functions **/
-
+/**
+ * If not NULL, called by file_open() when a file has been opened with
+ * MODE_WRITE or MODE_APPEND.  file_open() passes the path to the file and
+ * its type.  This has been used to set metadata for the file (creator and
+ * type codes) on macOS 9 and earlier.  That practice persists for the native
+ * macOS front end on modern versions of macOS.
+ */
 void (*file_open_hook)(const char *path, file_type ftype);
 
+
 /**
- * Open file 'fname', in mode 'mode', with filetype 'ftype'.
- * Returns file handle or NULL.
+ * Opens a file named `fname`, in mode `mode`, with filetype `ftype`.
+ * Returns file handle to opened file or NULL.
+ *
+ * The file mode specifies what kind of access is required:
+ *   - MODE_WRITE will overwrite the current contents of the file
+ *   - MODE_READ will allow read-only access to the file
+ *   - MODE_APPEND will allow write-only access, but will not overwrite
+ *     current contents of the file.  The file is initially positioned just
+ *     past the end of the current contents.
+ *
+ * The file type is specified to allow systems which do not use file extensions
+ * to set the type of the file appropriately.  When reading, pass -1 as ftype;
+ * when writing, use whichever filetype seems most appropriate.
+ *
+ * On any kind of error, this function returns NULL.
  */
 ang_file *file_open(const char *fname, file_mode mode, file_type ftype)
 {
 	ang_file *f = mem_zalloc(sizeof(ang_file));
 	char buf[1024];
 
-	(void)ftype;
-
 	/* Get the system-specific path */
 	path_parse(buf, sizeof(buf), fname);
 
 	switch (mode) {
-		case MODE_WRITE: { 
+		case MODE_WRITE: {
 			if (ftype == FTYPE_SAVE) {
 				/* open only if the file does not exist */
 				int fd;
@@ -1031,7 +1116,10 @@ ang_file *file_open(const char *fname, file_mode mode, file_type ftype)
 
 
 /**
- * Close file handle 'f'.
+ * Closes a file handle, 'f', created by file_open().
+ *
+ * Returns true if no errors occurred when the file was closed.  Otherwise,
+ * returns false.
  */
 bool file_close(ang_file *f)
 {
@@ -1045,11 +1133,13 @@ bool file_close(ang_file *f)
 }
 
 
-
-/** Locking functions **/
-
 /**
  * Lock a file using POSIX locks, on platforms where this is supported.
+ *
+ * Note that the acquired lock is lost when the file is closed or the process
+ * terminates.  Beware if there are multiple handles to the same file in the
+ * process:  closing any of the handles will lose the lock on the file (even if
+ * the handle closed was not used to create the lock).
  */
 void file_lock(ang_file *f)
 {
@@ -1081,10 +1171,13 @@ void file_unlock(ang_file *f)
 }
 
 
-/** Byte-based IO and functions **/
-
 /**
- * Seek to location 'pos' in file 'f'.
+ * Seeks relative to the current location in the given file.
+ *
+ * \param f is the file handle to use.
+ * \param bytes is the number of bytes to seek.  A positive value moves
+ * the file pointer forward.  A negative value moves the file pointer backward.
+ * \return true if successful; otherwise, return false.
  */
 bool file_skip(ang_file *f, int bytes)
 {
@@ -1092,7 +1185,10 @@ bool file_skip(ang_file *f, int bytes)
 }
 
 /**
- * Read a single, 8-bit character from file 'f'.
+ * Reads a single, 8-bit character from file `f` and place it at the location
+ * specified by `b`.
+ *
+ * \return true if successful; otherwise, return false.
  */
 bool file_readc(ang_file *f, uint8_t *b)
 {
@@ -1106,7 +1202,9 @@ bool file_readc(ang_file *f, uint8_t *b)
 }
 
 /**
- * Write a single, 8-bit character 'b' to file 'f'.
+ * Writes a single, 8-bit character `b` to file `f`.
+ *
+ * \return true if successful; otherwise return false.
  */
 bool file_writec(ang_file *f, uint8_t b)
 {
@@ -1114,7 +1212,9 @@ bool file_writec(ang_file *f, uint8_t b)
 }
 
 /**
- * Read 'n' bytes from file 'f' into array 'buf'.
+ * Reads `n` bytes from file `f` into the memory pointed to by `buf`.
+ *
+ * \return true if successful; otherwise return false.
  */
 int file_read(ang_file *f, char *buf, size_t n)
 {
@@ -1127,25 +1227,39 @@ int file_read(ang_file *f, char *buf, size_t n)
 }
 
 /**
- * Append 'n' bytes of array 'buf' to file 'f'.
+ * Writes `n` bytes from the memory pointed to by `buf` to the file `f`.
+ *
+ * \return true if successful; otherwise return false.
  */
 bool file_write(ang_file *f, const char *buf, size_t n)
 {
 	return fwrite(buf, 1, n, f->fh) == n;
 }
 
-/** Line-based IO **/
+
+/** Default tab width for file_getl() */
+#define TAB_COLUMNS 4
+
 
 /**
- * Read a line of text from file 'f' into buffer 'buf' of size 'n' bytes.
+ * Read a line of text from file `f` into buffer `buf` of size `len` bytes.
+ *
+ * \returns true if at least one byte was successfully read.  Otherwise,
+ * returns false.
+ *
+ * `len` must be positive.
  *
  * Accepts carriage return + new line (ASCII 0xd + ASCII 0xa),
  * new line (ASCII 0xa), or carriage return (ASCII 0xa) as line endings.
  * Replaces any tab with one to TAB_COLUMNS spaces (i.e. the number of spaces
  * to move the offset within the string to the next multiple of TAB_COLUMNS).
+ *
+ * The line ending is not copied to `buf`.  If a line ending was not
+ * encountered after reading len - 1 bytes, the remainder of the line remains
+ * to be read.
+ *
+ * `buf` is always NUL-terminated.
  */
-#define TAB_COLUMNS 4
-
 bool file_getl(ang_file *f, char *buf, size_t len)
 {
 	bool seen_cr = false;
@@ -1202,25 +1316,29 @@ bool file_getl(ang_file *f, char *buf, size_t len)
 }
 
 /**
- * Append a line of text 'buf' to the end of file 'f', using system-dependent
- * line ending.
+ * Write the contents of the NUL-terminated buffer, `buf` to `f`.
+ *
+ * \return true if the write is successful.  Otherwise, return false.
+ *
+ * The handling of line endings depends on how `f` was opened.  For files
+ * opened with MODE_WRITE, there is no conversion of line endings.  If the
+ * file was opened with MODE_APPEND, conversion of line endings may occur.
  */
 bool file_put(ang_file *f, const char *buf)
 {
 	return file_write(f, buf, strlen(buf));
 }
 
-/*
- * The comp.lang.c FAQ recommends this pairing for varargs functions.
- * See <https://c-faq.com/varargs/handoff.html>
- */
 
 /**
- * Append a formatted line of text to the end of file 'f'.
+ * Write a formatted string to `f`.
  *
- * file_putf() is the ellipsis version. Most file output will call this
- * version. It calls file_vputf() to do the real work. It returns true
- * if the write was successful and false otherwise.
+ * \returns true if the write was successful and false otherwise.
+ *
+ * This is the ellipsis version. Most file output will call this version.  It
+ * calls file_vputf() to do the real work.  See the comp.lang.c
+ * FAQ, https://c-faq.com/varargs/handoff.html , for the rationale behind
+ * structuring those functions that way.
  */
 bool file_putf(ang_file *f, const char *fmt, ...)
 {
@@ -1237,10 +1355,14 @@ bool file_putf(ang_file *f, const char *fmt, ...)
 }
 
 /**
- * Append a formatted line of text to the end of file 'f'.
+ * Write a formatted string to `f`.
  *
- * file_vputf() is the va_list version. It returns true if the write was
- * successful and false otherwise.
+ * \returns true if the write was successful and false otherwise.
+ *
+ * file_vputf() is the va_list version.  Note that it uses vstrnfmt() to
+ * a fixed size buffer of 1024 bytes.  If the formatted string specified by
+ * `fmt` and `vp` would exceed that, 1023 bytes are written and the rest of
+ * the formatted string is discarded.
  */
 bool file_vputf(ang_file *f, const char *fmt, va_list vp)
 {
@@ -1253,6 +1375,15 @@ bool file_vputf(ang_file *f, const char *fmt, va_list vp)
 }
 
 
+/**
+ * Return whether or not the directory named by `path` exists and is a
+ * directory.
+ *
+ * On systems that do not have access to stat(), this function always returns
+ * true.  With access to stat(), a return value of false may indicate other
+ * issues (permissions, I/O error accessing the file system, ...) which
+ * prevented getting the directory's properties.
+ */
 bool dir_exists(const char *path)
 {
 	#ifdef HAVE_STAT
@@ -1268,6 +1399,16 @@ bool dir_exists(const char *path)
 	#endif
 }
 
+/**
+ * Creates the given directory (and intermediate directories if needed and
+ * passible).
+ *
+ * \return true if the directory already existed or was created successfully.
+ * Otherwise, return false.
+ *
+ * On systems where the HAVE_STAT preprocessor macro is not defined, this
+ * function will always return false.
+ */
 #ifdef HAVE_STAT
 bool dir_create(const char *path)
 {
@@ -1315,11 +1456,6 @@ bool dir_create(const char *path)
 bool dir_create(const char *path) { return false; }
 #endif /* !HAVE_STAT */
 
-/**
- * ------------------------------------------------------------------------
- * Directory scanning API
- * ------------------------------------------------------------------------ */
-
 
 /*
  * For information on what these are meant to do, please read the header file.
@@ -1328,7 +1464,9 @@ bool dir_create(const char *path) { return false; }
 #if defined(WINDOWS) && !defined(HAVE_DIRENT_H)
 
 
-/* System-specific struct */
+/*
+ * Version of the directory handle for WINDOWS when HAVE_DIRENT_H is not set
+ */
 struct ang_dir
 {
 	HANDLE h;
@@ -1336,12 +1474,17 @@ struct ang_dir
 	bool first_is_dir, only_files;
 };
 
+/**
+ * Opens a directory handle attached to the directory with the given name.
+ *
+ * Returns a valid directory handle on success and NULL otherwise.
+ */
 ang_dir *my_dopen(const char *dirname)
 {
 	WIN32_FIND_DATA fd;
 	HANDLE h;
    	ang_dir *dir;
-	
+
 	/* Try to open it */
 	h = FindFirstFile(format("%s\\*", dirname), &fd);
 
@@ -1361,6 +1504,18 @@ ang_dir *my_dopen(const char *dirname)
 	return dir;
 }
 
+/**
+ * Alters whether a directory handle will return directories from my_dread().
+ *
+ * \param dir is the handle to change.
+ * \param newval is the new value for whether or not to skip directories in
+ * the results from my_dread().
+ * \return the old value for whether or not to skip directories in the results
+ * from my_dread().
+ *
+ * Calls to my_dread() on a directory handle which has not been modified with
+ * this function will not return directories.
+ */
 bool alter_ang_dir_only_files(ang_dir *dir, bool newval)
 {
 	bool oldval = dir->only_files;
@@ -1369,6 +1524,17 @@ bool alter_ang_dir_only_files(ang_dir *dir, bool newval)
 	return oldval;
 }
 
+/**
+ * Reads a directory entry.
+ *
+ * \param dir is a directory handle previously opened by my_dopen() and not
+ * yet closed with my_dclose().
+ * \param fname points to memory where at least `len` bytes can be stored.
+ * \param len is the maximum number of bytes, included a terminating NUL, that
+ * may be written to the location pointed to by `fname`.
+ * \return true if successful and false otherwise.  Generally, a return value
+ * of false means there are no more entries to read from the directory.
+ */
 bool my_dread(ang_dir *dir, char *fname, size_t len)
 {
 	WIN32_FIND_DATA fd;
@@ -1413,6 +1579,9 @@ bool my_dread(ang_dir *dir, char *fname, size_t len)
 	return true;
 }
 
+/**
+ * Closes a directory handle opened by my_dopen().
+ */
 void my_dclose(ang_dir *dir)
 {
 	/* Close directory */
@@ -1428,7 +1597,9 @@ void my_dclose(ang_dir *dir)
 
 #ifdef HAVE_DIRENT_H
 
-/* Define our ang_dir type */
+/*
+ * Version of the directory handle when HAVE_DIRENT_H is set
+ */
 struct ang_dir
 {
 	DIR *d;
@@ -1483,7 +1654,7 @@ bool my_dread(ang_dir *dir, char *fname, size_t len)
 		if (!entry) return false;
 
 		path_build(path, sizeof path, dir->dirname, entry->d_name);
-            
+
 		/* Check to see if it exists */
 		if (stat(path, &filedata) != 0)
 			continue;
