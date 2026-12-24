@@ -54,7 +54,8 @@ struct chunk *chunk_write(struct chunk *c)
 		for (x = 0; x < new->width; x++) {
 			/* Terrain */
 			new->squares[y][x].feat = square(c, loc(x, y))->feat;
-			sqinfo_copy(square(new, loc(x, y))->info, square(c, loc(x, y))->info);
+			sqinfo_copy(square_info(new, loc(x, y)),
+				square_info(c, loc(x, y)));
 		}
 	}
 
@@ -369,8 +370,8 @@ bool chunk_copy(struct chunk *dest, struct player *p, struct chunk *source,
 			/* Terrain */
 			dest->squares[dest_grid.y][dest_grid.x].feat =
 				square(source, grid)->feat;
-			sqinfo_copy(square(dest, dest_grid)->info,
-						square(source, grid)->info);
+			sqinfo_copy(square_info(dest, dest_grid),
+				square_info(source, grid));
 
 			/* Dungeon objects */
 			if (square_object(source, grid)) {

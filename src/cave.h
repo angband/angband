@@ -159,12 +159,12 @@ struct grid_data {
 };
 
 struct square {
-	uint8_t feat;
-	bitflag *info;
-	int light;
-	int16_t mon;
 	struct object *obj;
 	struct trap *trap;
+	int light;
+	bitflag info[SQUARE_SIZE];
+	uint8_t feat;
+	int16_t mon;
 };
 
 struct heatmap {
@@ -172,10 +172,10 @@ struct heatmap {
 };
 
 struct connector {
-	struct loc grid;
-	uint8_t feat;
-	bitflag *info;
 	struct connector *next;
+	struct loc grid;
+	bitflag info[SQUARE_SIZE];
+	uint8_t feat;
 };
 
 struct chunk {
@@ -369,6 +369,7 @@ int square_light(struct chunk *c, struct loc grid);
 struct monster *square_monster(struct chunk *c, struct loc grid);
 struct object *square_object(struct chunk *c, struct loc grid);
 struct trap *square_trap(struct chunk *c, struct loc grid);
+bitflag *square_info(struct chunk *c, struct loc grid);
 bool square_holds_object(struct chunk *c, struct loc grid, struct object *obj);
 void square_excise_object(struct chunk *c, struct loc grid, struct object *obj);
 void square_excise_pile(struct chunk *c, struct loc grid);

@@ -693,7 +693,7 @@ static void place_feeling(struct chunk *c)
 				continue;
 
 			/* Set the cave square appropriately */
-			sqinfo_on(square(c, grid)->info, SQUARE_FEEL);
+			sqinfo_on(square_info(c, grid), SQUARE_FEEL);
 			
 			break;
 		}
@@ -1193,21 +1193,18 @@ static struct chunk *cave_generate(struct player *p, int height, int width)
 		for (y = 0; y < chunk->height; y++) {
 			for (x = 0; x < chunk->width; x++) {
 				struct loc grid = loc(x, y);
+				bitflag *info = square_info(chunk, grid);
 
-				sqinfo_off(square(chunk, grid)->info, SQUARE_WALL_INNER);
-				sqinfo_off(square(chunk, grid)->info, SQUARE_WALL_OUTER);
-				sqinfo_off(square(chunk, grid)->info, SQUARE_WALL_SOLID);
-				sqinfo_off(square(chunk, grid)->info, SQUARE_MON_RESTRICT);
+				sqinfo_off(info, SQUARE_WALL_INNER);
+				sqinfo_off(info, SQUARE_WALL_OUTER);
+				sqinfo_off(info, SQUARE_WALL_SOLID);
+				sqinfo_off(info, SQUARE_MON_RESTRICT);
 
 				if (square_isstairs(chunk, grid)) {
-					size_t n;
 					struct connector *new = mem_zalloc(sizeof *new);
 					new->grid = grid;
 					new->feat = square_feat(chunk, grid)->fidx;
-					new->info = mem_zalloc(SQUARE_SIZE * sizeof(bitflag));
-					for (n = 0; n < SQUARE_SIZE; n++) {
-						new->info[n] = square(chunk, grid)->info[n];
-					}
+					sqinfo_copy(new->info, info);
 					new->next = chunk->join;
 					chunk->join = new;
 				}
