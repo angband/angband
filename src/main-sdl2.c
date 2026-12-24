@@ -1917,6 +1917,9 @@ static void cleanup_shortcut_editor(struct sdlpui_dialog *d)
 
 	SDL_assert(d->type_code == MY_SHORTCUT_EDITOR && d->priv);
 	pse = d->priv;
+	d->ftb = NULL;
+	d->priv = NULL;
+	d->type_code = 0;
 	for (i = 0; i < MAX_WINDOWS; ++i) {
 		if (pse->labels[i].ftb->cleanup) {
 			(*pse->labels[i].ftb->cleanup)(&pse->labels[i]);
@@ -2036,7 +2039,7 @@ static void show_shortcut_editor(struct sdlpui_window *w, int x, int y)
 	static const struct sdlpui_dialog_funcs shortcut_editor_funcs = {
 		handle_shortcut_editor_key,
 		handle_shortcut_editor_textin,
-		NULL,
+		sdlpui_dialog_handle_textedit,
 		sdlpui_dialog_handle_mouseclick,
 		sdlpui_dialog_handle_mousemove,
 		sdlpui_dialog_handle_mousewheel,
@@ -2754,7 +2757,6 @@ static void handle_menu_tile_set(struct sdlpui_control *ctrl,
 		sdlpui_begin_focus_transaction();
 		sdlpui_trigger_momentary_feedback(hint, SDL_FALSE);
 		sdlpui_end_focus_transaction();
-		sdlpui_dialog_mark_for_redraw(dlg, window);
 	} else {
 		/* Change the graphics mode.  Toggle off the old mode. */
 		int old_id = current_graphics_mode->grafID;
