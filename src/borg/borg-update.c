@@ -1536,6 +1536,7 @@ static int intcomp(const void *a, const void *b)
  */
 void borg_update(void)
 {
+    static int old_unlight_radius = -1;
     int          i, ii, k, x, y, max_x, max_y, dx, dy;
     unsigned int u_i;
 
@@ -2540,15 +2541,18 @@ void borg_update(void)
     if (borg_do_update_view) {
         /* Update the view */
         borg_update_view();
+        if (borg_uses_unlight())
+            borg_do_update_lite = true;
 
         /* Take note */
         borg_do_update_view = false;
     }
 
-    /* Update the lite */
-    if (borg_do_update_lite) {
-        /* Update the lite */
+    /* The unlight radius can change when the player levels up in place. */
+    int unlight_radius = borg_uses_unlight() ? borg_sight_radius() : -1;
+    if (borg_do_update_lite || unlight_radius != old_unlight_radius) {
         borg_update_light();
+        old_unlight_radius = unlight_radius;
 
         /* Take note */
         borg_do_update_lite = false;
