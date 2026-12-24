@@ -198,9 +198,7 @@ static enum parser_error parse_chest_trap_destroy(struct parser *p) {
 	if (!t)
 		return PARSE_ERROR_MISSING_RECORD_HEADER;
 	val = parser_getint(p, "val");
-	if (val) {
-		t->destroy = true;
-	}
+	t->destroy = (val) ? true : false;
 	return PARSE_ERROR_NONE;
 }
 
@@ -211,9 +209,7 @@ static enum parser_error parse_chest_trap_magic(struct parser *p) {
 	if (!t)
 		return PARSE_ERROR_MISSING_RECORD_HEADER;
 	val = parser_getint(p, "val");
-	if (val) {
-		t->magic = true;
-	}
+	t->magic = (val) ? true : false;
 	return PARSE_ERROR_NONE;
 }
 

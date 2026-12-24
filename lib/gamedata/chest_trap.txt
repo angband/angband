@@ -11,8 +11,11 @@
 # effect: trap effect : ? subtype : ? radius : ? extra parameter
 # dice: dice string for effect
 # expr: dice expression for effect
-# destroy: 1 if the chest is destroyed
-# magic: 1 if the trap is magical (as opposed to physical)
+# destroy: nonzero value if the trap destroys the chest and its contents; zero
+#    means the trap does not destroy the chest (that is the default)
+# magic: nonzero value if the trap is magical and tests against the disarm magic
+#    skill; zero if the trap is physical and tests against the disarm physical
+#    skill (that is the default)
 # msg: activation message
 #    This is shown to the user when the trap is triggered.
 # msg-death: death message
