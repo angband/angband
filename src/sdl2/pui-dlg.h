@@ -220,7 +220,7 @@ struct sdlpui_dialog_funcs {
 	 * Return the number of IDs reassigned if successful.  Otherwise,
 	 * return zero.  May not be NULL.
 	 */
-	Uint32 (*reassign_ids)(struct sdlpui_dialog *id, Uint32 start);
+	Uint32 (*reassign_ids)(struct sdlpui_dialog *d, Uint32 start);
 	/**
 	 * Handle releasing resources for the private data, if any.  May
 	 * be NULL to have no special cleanup done.
