@@ -161,9 +161,7 @@
 /**
  * In the randart algorithm, auxiliary increases to to_d are restricted by
  * INHIBIT_WEAK when to_d is greater than HIGH_TO_DAM and less than or equal to
- * VERYHIGH_TO_DAM; that is the intended behavior, a bug in add_to_dam() means
- * the condition is to_h is greater then HIGH_TO_DAM and to_d is less than or
- * equal to VERYHIGH_TO_DAM
+ * VERYHIGH_TO_DAM
  */
 #define HIGH_TO_DAM			16
 /**
