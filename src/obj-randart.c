@@ -2026,7 +2026,7 @@ static void add_to_dam(struct artifact *art, int fixed, int random)
 					  art->to_d);
 			return;
 		}
-	} else if (art->to_h > HIGH_TO_DAM) {
+	} else if (art->to_d > HIGH_TO_DAM) {
 		if (!INHIBIT_WEAK) {
 			file_putf(log_file, "Failed to add to-dam, value %d is too high\n",
 					  art->to_d);
