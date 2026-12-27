@@ -21,6 +21,7 @@
 #include "effects.h"
 #include "init.h"
 #include "mon-desc.h"
+#include "mon-lore.h"
 #include "mon-predicate.h"
 #include "mon-util.h"
 #include "obj-desc.h"
@@ -139,8 +140,11 @@ typedef struct project_player_handler_context_s {
 	const int type;
 	const int power;
 
-	/* Return values */
-	bool obvious;
+	bool obvious;		/**< whether the effects were obvious; return
+					value */
+	bool side_power;	/**< whether the effects included one or more
+					side effects because of a high value for
+					power; return value */
 } project_player_handler_context_t;
 
 typedef int (*project_player_handler_f)(project_player_handler_context_t *);
@@ -170,12 +174,14 @@ static int project_player_handler_FIRE(project_player_handler_context_t *context
 			msg("The intense heat saps you.");
 			effect_simple(EF_DRAIN_STAT, source_none(), "0", STAT_STR, 0, 0, 0,
 						  0, &context->obvious);
+			context->side_power = true;
 		}
 		if (randint0(context->dam) > 500) {
 			if (player_inc_timed(player, TMD_BLIND,
 					randint1(context->dam / 100), true,
 					true, true)) {
 				msg("Your eyes fill with smoke!");
+				context->side_power = true;
 			}
 		}
 		if (randint0(context->dam) > 500) {
@@ -183,6 +189,7 @@ static int project_player_handler_FIRE(project_player_handler_context_t *context
 					randint1(context->dam / 10), true,
 					true, true)) {
 				msg("You are assailed by poisonous fumes!");
+				context->side_power = true;
 			}
 		}
 	}
@@ -200,6 +207,7 @@ static int project_player_handler_COLD(project_player_handler_context_t *context
 			msg("The cold seeps into your bones.");
 			effect_simple(EF_DRAIN_STAT, source_none(), "0", STAT_DEX, 0, 0, 0,
 						  0, &context->obvious);
+			context->side_power = true;
 		}
 		if (randint0(context->dam) > 500) {
 			if (player_of_has(player, OF_HOLD_LIFE)) {
@@ -209,6 +217,7 @@ static int project_player_handler_COLD(project_player_handler_context_t *context
 				msg("The cold withers your life force!");
 				player_exp_lose(player, drain, false);
 			}
+			context->side_power = true;
 		}
 	}
 	return 0;
@@ -226,7 +235,9 @@ static int project_player_handler_POIS(project_player_handler_context_t *context
 	/* Occasional side-effects for powerful poison attacks */
 	if (context->power >= 60) {
 		if (randint0(context->dam) > 200) {
-			if (!player_is_immune(player, ELEM_ACID)) {
+			if (player_is_immune(player, ELEM_ACID)) {
+				equip_learn_element(player, ELEM_ACID);
+			} else {
 				int dam = context->dam / 5;
 				msg("The venom stings your skin!");
 				inven_damage(player, PROJ_ACID, dam);
@@ -234,11 +245,13 @@ static int project_player_handler_POIS(project_player_handler_context_t *context
 								 player->state.el_info[PROJ_ACID].res_level,
 								 true);
 			}
+			context->side_power = true;
 		}
 		if (randint0(context->dam) > 200) {
 			msg("The stench sickens you.");
 			effect_simple(EF_DRAIN_STAT, source_none(), "0", STAT_CON, 0, 0, 0,
 						  0, &context->obvious);
+			context->side_power = true;
 		}
 	}
 	return xtra;
@@ -287,6 +300,7 @@ static int project_player_handler_DARK(project_player_handler_context_t *context
 				msg("The darkness steals your life force!");
 				player_exp_lose(player, drain, false);
 			}
+			context->side_power = true;
 		}
 
 		/* Slowing */
@@ -294,6 +308,7 @@ static int project_player_handler_DARK(project_player_handler_context_t *context
 			msg("You feel unsure of yourself in the darkness.");
 			(void)player_inc_timed(player, TMD_SLOW,
 				context->dam / 100, true, true, false);
+			context->side_power = true;
 		}
 
 		/* Amnesia */
@@ -301,6 +316,7 @@ static int project_player_handler_DARK(project_player_handler_context_t *context
 			msg("Darkness penetrates your mind!");
 			(void)player_inc_timed(player, TMD_AMNESIA,
 				context->dam / 100, true, true, false);
+			context->side_power = true;
 		}
 	}
 	return 0;
@@ -407,12 +423,14 @@ static int project_player_handler_NETHER(project_player_handler_context_t *conte
 			msg("Your mind is dulled.");
 			player->csp -= MIN(player->csp, context->dam / 10);
 			player->upkeep->redraw |= PR_MANA;
+			context->side_power = true;
 		}
 
 		/* Loss of energy */
 		if (randint0(context->dam) > 200) {
 			msg("Your energy is sapped!");
 			player->energy = 0;
+			context->side_power = true;
 		}
 	}
 	return 0;
@@ -811,7 +829,8 @@ bool project_p(struct source origin, struct loc centre, int r, struct loc grid,
 		dam,
 		typ,
 		power,
-		obvious
+		obvious,
+		false
 	};
 	int res_level = typ < ELEM_MAX ? player->state.el_info[typ].res_level : 0;
 
@@ -922,6 +941,19 @@ bool project_p(struct source origin, struct loc centre, int r, struct loc grid,
 			msg("You take an extra %d damage.", xtra);
 		}
 		take_hit(player, xtra, killer);
+	}
+
+	/*
+	 * Learn about RF_POWERFUL if there were side effects because of the
+	 * high power and the power was boosted.
+	 */
+	if (seen && context.side_power && origin.what == SRC_MONSTER) {
+		struct monster *mon = cave_monster(cave, origin.which.monster);
+
+		if (mon->race->spell_power < context.power) {
+			lore_learn_flag(get_lore(mon->race), player,
+				mon->race, RF_POWERFUL);
+		}
 	}
 
 	/* Disturb */

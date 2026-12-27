@@ -36,7 +36,8 @@ enum mon_spell_type {
 	RST_ESCAPE		= 0x0200,
 	RST_SUMMON		= 0x0400,
 	RST_INNATE		= 0x0800,
-	RST_ARCHERY		= 0x1000
+	RST_ARCHERY		= 0x1000,
+	RST_ONLY_BALL		= 0x2000,	/**< Ball spells and nothing else */
 };
 
 #define RST_DAMAGE (RST_BOLT | RST_BALL | RST_BREATH | RST_DIRECT)

@@ -415,6 +415,19 @@ gravity, plasma, time, ice, water, mana. There is no resistance to any of
 the side-effects of a time attack, or indeed to anything but the stunning 
 effects of a gravity attack.
 
+Some monsters have especially powerful elemental attacks.  That has three
+effects:
+
+  - Ball attacks from such a monster have a one larger radius than normal.
+  - Breath attacks from such a monster do full damage at up to five grids from
+    the monster rather than three.
+  - Some high-damage, after resistances and vulnerabilities, elemental attacks
+    against the player can trigger side effects.  For some elements, those side
+    effects can only occur if the "spell power" of the caster is high enough
+    (usually, the "spell power" is the same as the caster's native depth, in
+    levels).  For a monster with especially powerful elemental attacks, the side
+    effects are never limited by the monster's "spell power".
+
 A note on speed
 ===============
 
