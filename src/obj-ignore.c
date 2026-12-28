@@ -404,19 +404,28 @@ ignore_type_t ignore_type_of(const struct object *obj)
  */
 bool ego_has_ignore_type(struct ego_item *ego, ignore_type_t itype)
 {
-	struct poss_item *poss;
+	size_t flgsz = FLAG_SIZE(z_info->simple_kind_max);
+	int flag;
 
-	/* Go through all the possible items */
-	for (poss = ego->poss_items; poss; poss = poss->next) {
+	if (!ego->poss_items) {
+		return false;
+	}
+	/* Go through all the possible item kinds */
+	for (flag = flag_next(ego->poss_items, flgsz, FLAG_START); flag
+			!= FLAG_END; flag = flag_next(ego->poss_items, flgsz,
+			flag + 1)) {
+		struct object_kind *kind = &k_info[flag];
 		size_t i;
-		struct object_kind *kind = &k_info[poss->kidx];
 
 		/* Check the appropriate ignore group */
-		for (i = 0; i < N_ELEMENTS(quality_mapping); i++)
-			if ((quality_mapping[i].tval == kind->tval) &&
-				(quality_mapping[i].ignore_type == itype) &&
-				strstr(kind->name, quality_mapping[i].identifier))
+		for (i = 0; i < N_ELEMENTS(quality_mapping); i++) {
+			if ((quality_mapping[i].tval == kind->tval)
+					&& (quality_mapping[i].ignore_type
+					== itype) && strstr(kind->name,
+					quality_mapping[i].identifier)) {
 				return true;
+			}
+		}
 	}
 
 	return false;

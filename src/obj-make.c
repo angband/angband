@@ -339,28 +339,36 @@ static int binary_search_probtable(const uint32_t *tbl, int n, uint32_t p)
  */
 static struct ego_item *ego_find_random(struct object *obj, int level)
 {
-	int i;
+	size_t flgsz = FLAG_SIZE(z_info->simple_kind_max);
 	long total = 0L;
+	int i;
 
 	alloc_entry *table = alloc_ego_table;
 
-	/* Go through all possible ego items and find ones which fit this item */
+	/*
+	 * Only kinds from object.txt (no spellbooks or kinds which are only
+	 * bases for artifacts) can receive an ego.
+	 */
+	if (!obj->kind->kidx || obj->kind->kidx >= z_info->simple_kind_max) {
+		return NULL;
+	}
+
+	/*
+	 * Go through all possible ego items and find ones which fit this item.
+	 */
 	for (i = 0; i < alloc_ego_size; i++) {
 		struct ego_item *ego = &e_info[table[i].index];
 
 		/* Reset any previous probability of this type being picked */
 		table[i].prob3 = 0;
 
-		if (level <= ego->alloc_max) {
+		if (level <= ego->alloc_max && ego->poss_items
+				&& flag_has(ego->poss_items, flgsz,
+				obj->kind->kidx)) {
 			int ood_chance = MAX(2, (ego->alloc_min - level) / 3);
-			if (level >= ego->alloc_min || one_in_(ood_chance)) {
-				struct poss_item *poss;
 
-				for (poss = ego->poss_items; poss; poss = poss->next)
-					if (poss->kidx == obj->kind->kidx) {
-						table[i].prob3 = table[i].prob2;
-						break;
-					}
+			if (level >= ego->alloc_min || one_in_(ood_chance)) {
+				table[i].prob3 = table[i].prob2;
 
 				/* Total */
 				total += table[i].prob3;

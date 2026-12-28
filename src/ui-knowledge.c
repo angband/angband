@@ -1833,6 +1833,7 @@ static void do_cmd_knowledge_ego_items(const char *name, int row)
 		{display_ego_item, desc_ego_fake, 0, 0, recall_prompt, 0, 0};
 
 	int *egoitems;
+	size_t flgsz = FLAG_SIZE(z_info->simple_kind_max);
 	int e_count = 0;
 	int i;
 
@@ -1846,14 +1847,25 @@ static void do_cmd_knowledge_ego_items(const char *name, int row)
 		struct ego_item *ego = &e_info[i];
 		if (ego->everseen || OPT(player, cheat_xtra)) {
 			size_t j;
-			int *tval = mem_zalloc(N_ELEMENTS(object_text_order) * sizeof(int));
-			struct poss_item *poss;
+			int *tval = mem_zalloc(N_ELEMENTS(object_text_order)
+				* sizeof(int));
 
 			/* Note the tvals which are possible for this ego */
-			for (poss = ego->poss_items; poss; poss = poss->next) {
-				struct object_kind *kind = &k_info[poss->kidx];
-				assert(obj_group_order[kind->tval] >= 0);
-				tval[obj_group_order[kind->tval]]++;
+			if (ego->poss_items) {
+				int flag;
+
+				for (flag = flag_next(ego->poss_items, flgsz,
+						FLAG_START); flag != FLAG_END;
+						flag = flag_next(
+						ego->poss_items, flgsz,
+						flag + 1)) {
+					struct object_kind *kind =
+						&k_info[flag];
+
+					assert(obj_group_order[kind->tval]
+						>= 0);
+					tval[obj_group_order[kind->tval]]++;
+				}
 			}
 
 			/* Count and put into the list */

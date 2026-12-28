@@ -73,7 +73,12 @@ struct angband_constants
 	uint16_t projection_max;	/**< Maximum number of projection types */
 	uint16_t calculation_max;	/**< Maximum number of object power calculations */
 	uint16_t property_max;	/**< Maximum number of object properties */
-	uint16_t ordinary_kind_max;	/**< Maximum number of objects in object.txt */
+	uint16_t simple_kind_max;
+				/**< Maximum number of object kinds from
+					object.txt */
+	uint16_t ordinary_kind_max;
+				/**< Maximum number of object kinds from
+					object.txt and class.txt */
 	uint16_t shape_max;	/**< Maximum number of player shapes */
 
 	/* Maxima of things on a given level, read from constants.txt */

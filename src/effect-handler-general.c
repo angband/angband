@@ -428,12 +428,20 @@ static void brand_object(struct object *obj, const char *name)
 {
 	int i;
 	struct ego_item *ego;
-	bool ok = false;
+#ifndef NDEBUG
+	bool ok = true;
+#endif
 
-	/* You can never modify artifacts, ego items or worthless items */
-	if (obj && obj->kind->cost && !obj->artifact && !obj->ego) {
+	/*
+	 * You can never modify artifacts, ego items, worthless items, or
+	 * items with kinds not from object.txt (spell books and artifacts).
+	 */
+	if (obj && obj->kind->cost && !obj->artifact && !obj->ego
+			&& obj->kind->kidx && obj->kind->kidx
+			< z_info->simple_kind_max) {
 		char o_name[80];
 		char brand[20];
+		size_t flgsz = FLAG_SIZE(z_info->simple_kind_max);
 
 		object_desc(o_name, sizeof(o_name), obj, ODESC_BASE, player);
 		strnfmt(brand, sizeof(brand), "of %s", name);
@@ -448,13 +456,14 @@ static void brand_object(struct object *obj, const char *name)
 
 			/* Match the name */
 			if (!ego->name) continue;
-			if (streq(ego->name, brand)) {
-				struct poss_item *poss;
-				for (poss = ego->poss_items; poss; poss = poss->next)
-					if (poss->kidx == obj->kind->kidx)
-						ok = true;
+			if (streq(ego->name, brand) &&
+					flag_has(ego->poss_items, flgsz,
+						obj->kind->kidx)) {
+#ifndef NDEBUG
+				ok = true;
+#endif
+				break;
 			}
-			if (ok) break;
 		}
 
 		assert(ok);

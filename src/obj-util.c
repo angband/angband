@@ -549,24 +549,23 @@ const struct artifact *lookup_artifact_name(const char *name)
 struct ego_item *lookup_ego_item(const char *name, int tval, int sval)
 {
 	struct object_kind *kind = lookup_kind(tval, sval);
+	size_t flgsz = FLAG_SIZE(z_info->simple_kind_max);
 	int i;
 
 	/* Look for it */
-	if (!kind) return NULL;
+	if (!kind || !kind->kidx || kind->kidx
+			>= z_info->simple_kind_max) return NULL;
 	for (i = 0; i < z_info->e_max; i++) {
 		struct ego_item *ego = &e_info[i];
-		struct poss_item *poss_item = ego->poss_items;
 
 		/* Reject nameless and wrong names */
 		if (!ego->name) continue;
 		if (!streq(name, ego->name)) continue;
 
 		/* Check tval and sval */
-		while (poss_item) {
-			if (kind->kidx == poss_item->kidx) {
-				return ego;
-			}
-			poss_item = poss_item->next;
+		if (ego->poss_items && flag_has(ego->poss_items, flgsz,
+				kind->kidx)) {
+			return ego;
 		}
 	}
 
