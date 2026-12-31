@@ -23,7 +23,7 @@
 #include "ui-term.h"
 #include "z-textblock.h"
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Regions
  * ------------------------------------------------------------------------ */
@@ -45,28 +45,15 @@ struct region {
  */
 static const region SCREEN_REGION = {0, 0, 0, 0};
 
-/**
- * Erase the contents of a region
- */
 void region_erase(const region *loc);
-
-/**
- * Erase the contents of a region + 1 char each way
- */
 void region_erase_bordered(const region *loc);
 
-/**
- * Given a region with relative values, make them absolute
- */
 region region_calculate(region loc);
 
-/**
- * Check whether a (mouse) event is inside a region
- */
 bool region_inside(const region *loc, const ui_event *key);
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Text display
  * ------------------------------------------------------------------------ */
@@ -74,13 +61,9 @@ bool region_inside(const region *loc, const ui_event *key);
 struct keypress textui_textblock_show(textblock *tb, region orig_area, const char *header);
 void textui_textblock_place(textblock *tb, region orig_area, const char *header);
 
-/**
- * ------------------------------------------------------------------------
- * text_out hook for screen display
- * ------------------------------------------------------------------------ */
 void text_out_to_screen(uint8_t a, const char *str);
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Simple text display
  * ------------------------------------------------------------------------ */
@@ -89,7 +72,7 @@ void put_str(const char *str, int row, int col);
 void c_prt(uint8_t attr, const char *str, int row, int col);
 void prt(const char *str, int row, int col);
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Screen loading/saving
  * ------------------------------------------------------------------------ */
@@ -100,7 +83,7 @@ void screen_load_all(void);
 bool textui_map_is_visible(void);
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Miscellaneous things
  * ------------------------------------------------------------------------ */

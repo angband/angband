@@ -14,13 +14,6 @@
  *    This software may be copied and distributed for educational, research,
  *    and not for profit purposes provided that this copyright and statement
  *    are included in all such copies.  Other copyrights may also apply.
- */
-#include "angband.h"
-#include "ui-keymap.h"
-#include "ui-term.h"
-
-/**
- * Keymap implementation.
  *
  * Keymaps are defined in pref files and map onto the internal game keyset,
  * which is roughly what you get if you have roguelike keys turned off.
@@ -34,6 +27,9 @@
  * game ones and messing up everyone's pref files with a load of junk.
  */
 
+#include "angband.h"
+#include "ui-keymap.h"
+#include "ui-term.h"
 
 /**
  * Struct for a keymap.
@@ -42,7 +38,7 @@ struct keymap {
 	struct keypress key;
 	struct keypress *actions;
 
-	bool user;		/* User-defined keymap */
+	bool user;			/**< User-defined keymap */
 
 	struct keymap *next;
 };
@@ -55,7 +51,8 @@ static struct keymap *keymaps[KEYMAP_MODE_MAX];
 
 
 /**
- * Find a keymap, given a keypress.
+ * Given a keymap mode and a keypress, return the attached keymap's action or
+ * NULL if no keymap could be found.
  */
 const struct keypress *keymap_find(int keymap, struct keypress kc)
 {
@@ -94,9 +91,13 @@ static struct keypress *keymap_make(const struct keypress *actions)
 
 
 /**
- * Add a keymap to the mappings table.
+ * Given a keymap mode, a trigger, and an action, store it in the available
+ * keymaps.
+ *
+ * Any prior keymap using the same keymap mode and trigger will be removed.
  */
-void keymap_add(int keymap, struct keypress trigger, struct keypress *actions, bool user)
+void keymap_add(int keymap, struct keypress trigger, struct keypress *actions,
+		bool user)
 {
 	struct keymap *k = mem_zalloc(sizeof *k);
 	assert(keymap >= 0 && keymap < KEYMAP_MODE_MAX);
@@ -115,7 +116,9 @@ void keymap_add(int keymap, struct keypress trigger, struct keypress *actions, b
 
 
 /**
- * Remove a keymap.  Return true if one was removed.
+ * Remove the keymap, if any, using the given keymap mode and trigger.
+ *
+ * \return true if a keymap was removed.  Otherwise, return false.
  */
 bool keymap_remove(int keymap, struct keypress trigger)
 {
@@ -161,7 +164,7 @@ void keymap_free(void)
 
 
 /**
- * Append active keymaps to a given file.
+ * Append active keymaps to the given file.
  */
 void keymap_dump(ang_file *fff)
 {

@@ -23,7 +23,7 @@
 #include "cmd-core.h"
 #include "game-event.h"
 
-/* These are the allowed modes of operation for play_game(). */
+/** These are the allowed modes of operation for play_game(). */
 enum game_mode_type {
 	GAME_LOAD,	/**< try to load the game from savefile; if it does not
 				exist or the character is dead, start a new
@@ -40,13 +40,13 @@ enum game_mode_type {
 				the menu option for a new game */
 };
 
-/*
+/**
  * This is an opaque pointer for enumerating the savefiles available to the
  * current player from the savefile directory.
  */
 typedef struct savefile_getter_impl *savefile_getter;
 
-/* Holds the information that can be gotten back from a savefile_getter. */
+/** Holds the information that can be gotten back from a savefile_getter. */
 struct savefile_details {
 	char *fnam;	/**< holds the file name component of its path */
 	char *desc;	/**< holds the result from savefile_get_description() */

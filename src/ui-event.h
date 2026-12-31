@@ -42,45 +42,36 @@ typedef enum
 } ui_event_type;
 
 
-/**
- * Key modifiers.
- */
+/** Bit flag for key modifier state:  CONTROL present */
 #define KC_MOD_CONTROL  0x01
+/** Bit flag for key modifier state:  SHIFT present */
 #define KC_MOD_SHIFT    0x02
+/** Bit flag for key modifier state:  ALT present */
 #define KC_MOD_ALT      0x04
+/** Bit flag for key modifier state:  META present */
 #define KC_MOD_META     0x08
+/** Bit flag for key modifier state:  key is from the numeric keypad */
 #define KC_MOD_KEYPAD   0x10
 
-
 /**
- * The game assumes that in certain cases, the effect of a modifer key will
- * be encoded in the keycode itself (e.g. 'A' is shift-'a').  In these cases
- * (specified below), a keypress' 'mods' value should not encode them also.
- *
- * If the character has come from the keypad:
- *   Include all mods
- * Else if the character is in the range 0x01-0x1F, and the keypress was
- * from a key that without modifiers would be in the range 0x40-0x5F or
- * 0x61-0x7A:
- *   CONTROL is encoded in the keycode, and should not be in mods
- * Else if the character is in the range 0x21-0x2F, 0x3A-0x60 or 0x7B-0x7E:
- *   SHIFT is often used to produce these should not be encoded in mods
- *
- * (All ranges are inclusive.)
- *
- * You can use these macros for part of the above conditions.
+ * Test if v falls in the range where CONTROL should be included in the
+ * modifiers; see the description of struct keypress and its mods field
+ * for more details.
  */
 #define MODS_INCLUDE_CONTROL(v) \
 	(((v) >= 0x01 && (v) <= 0x1F) ? false : true)
 
+/**
+ * Test if v falls in a range where SHIFT should be included in the modifiers;
+ * see the description of struct keypress and its mods field for more details.
+ */
 #define MODS_INCLUDE_SHIFT(v) \
 	((((v) >= 0x21 && (v) <= 0x2F) || \
 			((v) >= 0x3A && (v) <= 0x60) || \
 			((v) >= 0x7B && (v) <= 0x7E)) ? false : true)
 
-
 /**
- * If keycode you're trying to apply control to is between 0x40-0x5F
+ * If the keycode you're trying to apply control to is between 0x40-0x5F
  * inclusive or 0x61-0x7A inclusive, then you should bitwise-and the keycode
  * with 0x1f and leave KC_MOD_CONTROL unset.  Otherwise, leave the keycode
  * alone and set KC_MOD_CONTROL in mods.
@@ -90,13 +81,11 @@ typedef enum
 #define ENCODE_KTRL(v) \
 	((((v) >= 0x40 && (v) <= 0x5F) || ((v) >= 0x61 && (v) <= 0x7A)) ? true : false)
 
-
 /**
  * Given a character X, turn it into a control character.
  */
 #define KTRL(X) \
 	((X) & 0x1F)
-
 
 /**
  * Given a control character X, turn it into its lowercase ASCII equivalent
@@ -135,59 +124,89 @@ typedef enum
 #define UN_KTRL_CAP(X) \
 	((X) + 64)
 
-/**
- * Keyset mappings for various keys.
+/*
+ * Codes for specific keys to use as a keycode_t value.  We have between 0x80
+ * and 0x9F before edging into displayable Unicode.  Beyond that, we use the
+ * private use area in the basic multilingual plane, 0xE000 - 0xF8FF.
  */
+/** Key code value for cursor down */
 #define ARROW_DOWN    0x80
+/** Key code value for cursor left */
 #define ARROW_LEFT    0x81
+/** Key code value for cursor right */
 #define ARROW_RIGHT   0x82
+/** Key code value for cursor up */
 #define ARROW_UP      0x83
 
+/** Key code value for the F1 function key */
 #define KC_F1         0x84
+/** Key code value for the F2 function key */
 #define KC_F2         0x85
+/** Key code value for the F3 function key */
 #define KC_F3         0x86
+/** Key code value for the F4 function key */
 #define KC_F4         0x87
+/** Key code value for the F5 function key */
 #define KC_F5         0x88
+/** Key code value for the F6 function key */
 #define KC_F6         0x89
+/** Key code value for the F7 function key */
 #define KC_F7         0x8A
+/** Key code value for the F8 function key */
 #define KC_F8         0x8B
+/** Key code value for the F9 function key */
 #define KC_F9         0x8C
+/** Key code value for the F10 function key */
 #define KC_F10        0x8D
+/** Key code value for the F11 function key */
 #define KC_F11        0x8E
+/** Key code value for the F12 function key */
 #define KC_F12        0x8F
+/** Key code value for the F13 function key */
 #define KC_F13        0x90
+/** Key code value for the F14 function key */
 #define KC_F14        0x91
+/** Key code value for the F15 function key */
 #define KC_F15        0x92
 
+/** Key code value for the help key */
 #define KC_HELP       0x93
+/** Key code value for the home key */
 #define KC_HOME       0x94
+/** Key code value for the page up key */
 #define KC_PGUP       0x95
+/** Key code value for the end key */
 #define KC_END        0x96
+/** Key code value for the page down key */
 #define KC_PGDOWN     0x97
+/** Key code value for the insert key */
 #define KC_INSERT     0x98
+/** Key code value for the pause key */
 #define KC_PAUSE      0x99
+/** Key code value for the break key */
 #define KC_BREAK      0x9a
+/** Key code value for the begin key */
 #define KC_BEGIN      0x9b
-#define KC_ENTER      0x9c /* ASCII \r */
-#define KC_TAB        0x9d /* ASCII \t */
+/** Key code value for the enter key (carriage return is 0x0d in ASCII) */
+#define KC_ENTER      0x9c
+/** Key code value for the tab key (horizontal tab is 0x09 in ASCII) */
+#define KC_TAB        0x9d
+/** Key code value for the delete key */
 #define KC_DELETE     0x9e
-#define KC_BACKSPACE  0x9f /* ASCII \h */
+/** Key code value for the backspace key (backspace is 0x08 in ASCII) */
+#define KC_BACKSPACE  0x9f
+/** Key code value for the escape key */
 #define ESCAPE        0xE000
-
-/* we have up until 0x9F before we start edging into displayable Unicode */
-/* then we could move into private use area 1, 0xE000 onwards */
 
 /**
  * Analogous to isdigit() etc in ctypes
  */
 #define isarrow(c)  ((c >= ARROW_DOWN) && (c <= ARROW_UP))
 
-
 /**
  * Type capable of holding any input key we might want to use.
  */
 typedef uint32_t keycode_t;
-
 
 /**
  * Struct holding all relevant info for keypresses.
@@ -195,6 +214,34 @@ typedef uint32_t keycode_t;
 struct keypress {
 	ui_event_type type;
 	keycode_t code;
+	/**
+	 * Encode what modifiers are in effect; either zero (no modifiers)
+	 * or a bitwise-or of one or more of KC_MOD_CONTROL, KC_MOD_SHIFT,
+	 * KC_MOD_ALT, KC_MOD_META, and KC_MOD_KEYPAD.
+	 *
+	 * The game assumes that, in certain cases, the effect of a modifier
+	 * key will be encoded in the keycode itself (for example, 0x41 ('A' in
+	 * ASCII or UTF-32) in code and zero in mods is used instead of 0x61
+	 * ('a' in ASCII or UTF-32) in code and KC_MOD_SHIFT in mods).  In those
+	 * cases (specified below), the value of this member should not
+	 * include them as well:
+	 *
+	 *   - If the key is from the numeric keypad, include all the modifiers
+	 *     and KC_MOD_KEYPAD in the value of this field.
+	 *   - If the character generated is in the range, 0x01 to 0x1F, and the
+	 *     keypress was from a key that without modifiers would be in 0x40
+	 *     to 0x5F or 0x61 to 0x7A, CONTROL is encoded in the keycode, and
+	 *     KC_MOD_CONTROL should not be included in the value of this
+	 *     field. The macro, MODS_INCLUDE_CONTROL, can help with the first
+	 *     part of that condition.  The macro, ENCODE_CONTROL, can help
+	 *     with the second part of that condition.
+	 *   - If the character generated is in 0x21 to 0x2F, 0x3A to 0x60,
+	 *     or 0x7B to 0x7E, SHIFT is often used to produce those, and
+	 *     KC_MOD_SHIFT should not be included in the value of this field.
+	 *     The macro, MODS_INCLUDE_SHIFT, can help with that test.
+	 *
+	 * All those ranges above are inclusive.
+	 */
 	uint8_t mods;
 };
 
@@ -235,46 +282,18 @@ static const ui_event EVENT_EMPTY = { .type = EVT_NONE };
 
 /*** Functions ***/
 
-/**
- * Given a string (and that string's length), return the corresponding keycode 
- */
 keycode_t keycode_find_code(const char *str, size_t len);
-
-/**
- * Given a keycode, return its description
- */
 const char *keycode_find_desc(keycode_t kc);
-
-/**
- * Given a keycode, return whether it corresponds to a printable character.
- */
 bool keycode_isprint(keycode_t kc);
-
-/**
- * Convert a string of keypresses into their textual representation
- */
-void keypress_to_text(char *buf, size_t len, const struct keypress *src,
-	bool expand_backslash);
-
-/**
- * Convert a textual representation of keypresses into actual keypresses
- */
 void keypress_from_text(struct keypress *buf, size_t len, const char *str);
-
-/**
- * Convert a keypress into something the user can read (not designed to be used
- * internally
- */
+void keypress_to_text(char *buf, size_t len, const struct keypress *src,
+		bool expand_backslash);
 void keypress_to_readable(char *buf, size_t len, struct keypress src);
-
 
 extern bool char_matches_key(wchar_t c, keycode_t key);
 
 bool event_is_key(ui_event e, keycode_t key);
-
 bool event_is_mouse(ui_event e, uint8_t button);
-
 bool event_is_mouse_m(ui_event e, uint8_t button, uint8_t mods);
-
 
 #endif /* INCLUDED_UI_EVENT_H */

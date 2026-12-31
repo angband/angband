@@ -14,15 +14,7 @@
  *    This software may be copied and distributed for educational, research,
  *    and not for profit purposes provided that this copyright and statement
  *    are included in all such copies.  Other copyrights may also apply.
- */
-#include "buildid.h"
-#include "h-basic.h"
-#include "ui-term.h"
-#include "z-color.h"
-#include "z-util.h"
-#include "z-virt.h"
-
-/**
+ *
  * This file provides a generic, efficient, terminal window package,
  * which can be used not only on standard terminal environments such
  * as dumb terminals connected to a Unix box, but also in more modern
@@ -272,7 +264,12 @@
  * See "main-xxx.c" for a simple skeleton file which can be used to
  * create a "visual system" for a new platform when porting Angband.
  */
-
+#include "buildid.h"
+#include "h-basic.h"
+#include "ui-term.h"
+#include "z-color.h"
+#include "z-util.h"
+#include "z-virt.h"
 
 
 /**
@@ -299,8 +296,22 @@ char angband_term_name[ANGBAND_TERM_MAX][16] =
 };
 
 uint32_t window_flag[ANGBAND_TERM_MAX];
+/**
+ * If true, the front end's response to Term_xtra(TERM_XTRA_CLEAR, 0) affects
+ * all terminals.  If false (the default value), that response only affects
+ * the active terminal.
+ */
 bool term_global_clear = false;
+/**
+ * Flags whether the terminals are in a "disconnecting" state.  Modifies the
+ * behavior of Term_inkey().
+ */
 volatile sig_atomic_t terms_disconnecting = 0;
+/**
+ * Flags whether there has been a request to suspend the terminals.  Used by
+ * front ends that do not use the default response to SIGTSTP.  See main.h's
+ * struct module for more details about how to implement such front ends.
+ */
 volatile sig_atomic_t terms_suspending = 0;
 
 int row_top_map[SIDEBAR_MAX] = {1, 4, 1};

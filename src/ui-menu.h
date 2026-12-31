@@ -51,31 +51,18 @@ typedef enum _menu_row_validity_t {
 /* Cursor colours for different states */
 extern const uint8_t curs_attrs[2][2];
 
-/* Standard menu orderings */
+/* Standard menu selectors */
 extern const char lower_case[];			/* abc..z */
 extern const char upper_case[];			/* ABC..Z */
 extern const char all_letters[];		/* abc..zABC..Z */
 extern const char all_letters_nohjkl[];		/* abc..gim..zABC..Z */
 
 
-/*
-  Together, these classes define the constant properties of
-  the various menu classes.
-
-  A menu consists of:
-   - menu_iter, which describes how to handle the type of "list" that's 
-     being displayed as a menu
-   - a menu_skin, which describes the layout of the menu on the screen.
-   - various bits and bobs of other data (e.g. the actual list of entries)
- */
 struct menu;
 
 
-
-/*** Predefined menu "skins" ***/
-
 /**
- * Types of predefined skins available.
+ * Types of predefined "lists" available for a menu to operate on
  */
 typedef enum
 {
@@ -142,7 +129,7 @@ typedef struct
 
 
 
-/*** Menu skins ***/
+/*** Menu skins (layout on screen) ***/
 
 /**
  * Identifiers for the kind of layout to use
@@ -155,7 +142,7 @@ typedef enum
 } skin_id;
 
 
-/* Class functions for menu layout */
+/** Class functions for menu layout */
 typedef struct
 {
 	/** Determines the cursor index given a (mouse) location */
@@ -210,7 +197,15 @@ enum
 };
 
 
-/* Base menu type */
+/**
+ * Base menu type
+ *
+ * A menu consists of:
+ *  - menu_iter, which describes how to handle the type of "list" that is
+ *    being displayed as a menu
+ *  - a menu_skin, which describes the layout of the menu on the screen.
+ *  - various bits and bobs of other data (e.g. the actual list of entries)
+ */
 struct menu
 {
 	/**
@@ -322,117 +317,33 @@ struct menu
 };
 
 
-
 /*** Menu API ***/
 
-/**
- * Allocate and return a new, initialised, menu.
- */
 struct menu *menu_new(skin_id id, const menu_iter *iter);
 struct menu *menu_new_action(menu_action *acts, size_t n);
 void menu_free(struct menu *m);
 
-
-/**
- * Initialise a menu, using the skin and iter functions specified.
- */
 void menu_init(struct menu *menu, skin_id id, const menu_iter *iter);
 
-
-/**
- * Given a predefined menu kind, return its iter functions.
- */
 const menu_iter *menu_find_iter(menu_iter_id iter_id);
 
-
-/**
- * Set menu private data and the number of menu items.
- *
- * Menu private data is then available from inside menu callbacks using
- * menu_priv().
- */
 void menu_setpriv(struct menu *menu, int count, void *data);
-
-
-/**
- * Return menu private data, set with menu_setpriv().
- */
 void *menu_priv(struct menu *menu);
 
-
-/*
- * Set a filter on what items a menu can display.
- *
- * Use this if your menu private data has 100 items, but you want to choose
- * which ones of those to display at any given time, e.g. in an inventory menu.
- * object_list[] should be an array of indexes to display, and n should be its
- * length.
- */
-void menu_set_filter(struct menu *menu, const int object_list[], int n);
-
-
-/**
- * Remove any filters set on a menu by menu_set_filer().
- */
+void menu_set_filter(struct menu *menu, const int filter_list[], int n);
 void menu_release_filter(struct menu *menu);
 
-
-/**
- * Ready a menu for display in the region specified.
- *
- * XXX not ready for dynamic resizing just yet
- */
 bool menu_layout(struct menu *menu, const region *loc);
 
-
-/**
- * Display a menu.
- * If reset_screen is true, it will reset the screen to the previously saved
- * state before displaying.
- */
 void menu_refresh(struct menu *menu, bool reset_screen);
 
-
-/**
- * Run a menu.
- *
- * 'notify' is a bitwise OR of ui_event_type events that you want to
- * menu_select to return to you if they're not handled inside the menu loop.
- * e.g. if you want to handle key events without specifying a menu_iter->handle
- * function, you can set notify to EVT_KBRD, and any non-navigation keyboard
- * events will stop the menu loop and return them to you.
- *
- * Some events are returned by default, and else are EVT_ESCAPE and EVT_SELECT.
- * 
- * Event types that can be returned:
- *   EVT_ESCAPE: no selection; go back (by default)
- *   EVT_SELECT: menu->cursor is the selected menu item (by default)
- *   EVT_MOVE:   the cursor has moved
- *   EVT_KBRD:   unhandled keyboard events
- *   EVT_MOUSE:  unhandled mouse events  
- *   EVT_RESIZE: resize events
- * 
- * XXX remove 'notify'
- *
- * If popup is true, the screen background is saved before starting the menu,
- * and restored before each redraw. This allows variably-sized information
- * at the bottom of the menu.
- */
 ui_event menu_select(struct menu *menu, int notify, bool popup);
 
-/**
- * Set the menu cursor to the next valid row.
- */
 void menu_ensure_cursor_valid(struct menu *m);
 
-
-/* Interal menu stuff that cmd-know needs because it's quite horrible */
 bool menu_handle_mouse(struct menu *menu, const ui_event *in, ui_event *out);
 bool menu_handle_keypress(struct menu *menu, const ui_event *in, ui_event *out);
 
-/**
- * Allow adjustment of the cursor's default x offset.
- */
 void menu_set_cursor_x_offset(struct menu *m, int offset);
 
 /*** Dynamic menu handling ***/

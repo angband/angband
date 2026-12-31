@@ -62,7 +62,10 @@ static const struct {
 
 
 /**
- * Given a string, try and find it in "mappings".
+ * Given a string starting with a readable name of a key ("Insert" for example),
+ * and the number of characters to use from that string, return the
+ * corresponding code value used for that key by the game.  Return zero if the
+ * name was not recognized.
  */
 keycode_t keycode_find_code(const char *str, size_t len)
 {
@@ -76,7 +79,8 @@ keycode_t keycode_find_code(const char *str, size_t len)
 
 
 /**
- * Given a keycode, return its textual mapping.
+ * Given a keycode, return a readable name for the key.  Return NULL if the
+ * code is not one of the special cases recognized.
  */
 const char *keycode_find_desc(keycode_t kc)
 {
@@ -298,6 +302,9 @@ void keypress_to_text(char *buf, size_t len, const struct keypress *src,
 
 /**
  * Convert a keypress into something readable.
+ *
+ * That is for immediate presentation to the player rather than for textual
+ * encodings written to preference files.
  */
 void keypress_to_readable(char *buf, size_t len, struct keypress src)
 {
