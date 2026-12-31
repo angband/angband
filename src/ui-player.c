@@ -598,7 +598,7 @@ static void display_panel(const struct panel *p, bool left_adj,
 		for (i = 0; i < p->len; i++) {
 			struct panel_line *pl = &p->lines[i];
 
-			int len = pl->label ? strlen(pl->label) : 0;
+			int len = pl->label ? utf8_strlen(pl->label) : 0;
 			if (offset < len) offset = len;
 		}
 		offset += 2;
@@ -611,9 +611,9 @@ static void display_panel(const struct panel *p, bool left_adj,
 		if (!pl->label)
 			continue;
 
-		Term_putstr(col, row, strlen(pl->label), COLOUR_WHITE, pl->label);
+		Term_putstr(col, row, utf8_strlen(pl->label), COLOUR_WHITE, pl->label);
 
-		len = strlen(pl->value);
+		len = utf8_strlen(pl->value);
 		len = len < w - offset ? len : w - offset - 1;
 
 		if (left_adj)
