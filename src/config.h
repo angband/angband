@@ -13,62 +13,90 @@
 #ifndef INCLUDED_CONFIG_H
 #define INCLUDED_CONFIG_H
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Some really important things you ought to change
  * ------------------------------------------------------------------------ */
 
 
-/**
- * Defines the default paths to the Angband directories, for ports that use
- * the main.c file.
- *
- * "config path" is for per-installation configurable data, like the game's
- * edit files and system-wide preferences.
- *
- * "lib path" is for static data, like sounds, graphics and fonts.
- *
- * "data path" is for variable data, like save files and scores. On single-
- * user systems, this also includes user preferences and dumps (on multi-
- * user systems these go under the user's home directory).
- *
- * The configure script overrides these values. Check the "--prefix=<dir>"
- * option of the configure script.  The final "slash" is required if the
- * value supplied is in fact a directory.
- *
- * Using the value "./lib/" below tells Angband that, by default,
- * the user will run "angband" from the same directory that contains
- * the "lib" directory.  This is a reasonable (but imperfect) default.
- *
- * If at all possible, you should change this value to refer to the
- * actual location of the folders, for example, "/etc/angband/"
- * or "/usr/share/angband/", or "/var/games/angband/". In fact, if at all
- * possible you should use a packaging system which does this for you.
- *
- * N.B. The data path is only used if USE_PRIVATE_PATHS is not defined.
- * The other two are always used. 
- */
 #ifndef DEFAULT_CONFIG_PATH
+/**
+ * Default path for per-installation configurable data (always the customize
+ * directory and, if the GAMEDATA_IN_LIB preprocessor macro is not set, the
+ * gamedata directory) when the port uses main.c or for unit test cases using
+ * set_file_paths()
+ *
+ * Using "./lib/" below tells Angband that the user will run angband from the
+ * same directory that contains the "lib" directory:  a reasonable but
+ * imperfect default.
+ *
+ * cmake or configure will override what is set here.  If you are not using one
+ * of those to set up the build and want a version that is installed at a fixedo
+ * location, set DEFAULT_CONFIG_PATH to the directory where the configurable
+ * data will be stored:  "/etc/angband/" is a common choice for a system-wide
+ * installation on a Unix/Unix-like system.
+ */
 # define DEFAULT_CONFIG_PATH "." PATH_SEP "lib" PATH_SEP
 #endif 
 
 #ifndef DEFAULT_LIB_PATH
+/**
+ * Default path for per-installation static data (always the help, screens,
+ * fonts, tiles, sounds, and icons directories and, if the GAMEDATA_IN_LIB
+ * preprocessor macro is set, the gamedata directory) when the port uses main.c
+ * or for unit test cases using set_file_paths()
+ *
+ * Using "./lib/" below tells Angband that the user will run angband from the
+ * same directory that contains the "lib" directory:  a reasonable but
+ * imperfect default.
+ *
+ * cmake or configure will override what is set here.  If you are not using one
+ * of those to set up the build and want a version that is installed at a fixed
+ * location, set DEFAULT_LIB_PATH to the directory where the static data will
+ * be stored:  "/usr/share/angband/" is a common choice for a system-wide
+ * installation on a Unix/Unix-like system.
+ */
 # define DEFAULT_LIB_PATH "." PATH_SEP "lib" PATH_SEP
 #endif 
 
 #ifndef DEFAULT_DATA_PATH
+/**
+ * Default path for per-installation variable data (the save, panic, and scores
+ * directories) when the port uses main.c or for unit test cases using
+ * set_file_paths()
+ *
+ * When the USE_PRIVATE_PATHS preprocessor macro is set, the save, panic, and
+ * scores directories will be placed in the user directory instead.  If
+ * PRIVATE_USER_PATH is set, that, with the contents of the VERSION_NAME
+ * preprocessor macro and a path separator appended, is where the user
+ * directory will be placed.  Otherwise (there is an exception for the native
+ * macOS front end; if that is of interest look at init_file_paths()), the user
+ * directory is what is passed as the third argument to init_file_paths() with
+ * "user/" appended.. For main.c and the test cases using set_file_paths(),
+ * the third argument to init_file_paths() is DEFAULT_DATA_PATH.
+ *
+ * Using "./lib/" below tells Angband that the user will run angband from the
+ * same directory that contains the "lib" directory:  a reasonable but
+ * imperfect default.
+ *
+ * cmake or configure will override what is set here.  If you are not using
+ * one of those to set up the build and want a version that is installed at a
+ * fixed location, set DEFAULT_DATA_PATH to the directory where the
+ * configurable data will be stored:  "/var/games/angband" is a common choice
+ * for a system-wide installation on a Unix/Unix-like system (on such a system
+ * you will want to ensure PRIVATE_USER_PATH is set).
+ */
 # define DEFAULT_DATA_PATH "." PATH_SEP "lib" PATH_SEP
 #endif 
 
 
+#if defined(UNIX) && !defined(MACH_O_CARBON) && !defined(PRIVATE_USER_PATH) && !defined(DJGPP)
 /**
  * OPTION: Create and use a hidden directory in the users home directory
  * for storing pref files and character dumps.
  */
-#if defined(UNIX) && !defined(MACH_O_CARBON) && !defined(PRIVATE_USER_PATH) && !defined(DJGPP)
 # define PRIVATE_USER_PATH "~/.angband"
 #endif
-
 
 
 #endif /* !INCLUDED_CONFIG_H */

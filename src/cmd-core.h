@@ -29,8 +29,8 @@ struct player;
  * All valid game commands.  Not all implemented yet.
  */
 typedef enum cmd_code {
-	CMD_NULL = 0,	/* A "do nothing" command so that there's something
-					   UIs can use as a "no command yet" sentinel. */
+	CMD_NULL = 0,	/**< A "do nothing" command so that there's something
+				UIs can use as a "no command yet" sentinel. */
 	/* 
 	 * Splash screen commands 
 	 */
@@ -71,7 +71,7 @@ typedef enum cmd_code {
 	CMD_DROP,
 	CMD_BROWSE_SPELL,
 	CMD_STUDY,
-	CMD_CAST, /* Casting a spell /or/ praying. */
+	CMD_CAST,	/**< Casting a spell /or/ praying. */
 	CMD_USE_STAFF,
 	CMD_USE_WAND,
 	CMD_USE_ROD,
@@ -176,13 +176,13 @@ typedef enum cmd_context {
 	CTX_DEATH
 } cmd_context;
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Argument structures
  * ------------------------------------------------------------------------ */
 
 /**
- * The data of the argument
+ * Data for a command's argument
  */
 union cmd_arg_data {
 	const char *string;
@@ -196,7 +196,7 @@ union cmd_arg_data {
 };
 
 /**
- * The type of the data
+ * Type of data for a command's argument
  */
 enum cmd_arg_type {
 	arg_NONE = 0,
@@ -210,7 +210,7 @@ enum cmd_arg_type {
 };
 
 /**
- * A single argument
+ * Argument for a command
  */
 struct cmd_arg {
 	enum cmd_arg_type type;
@@ -234,23 +234,23 @@ struct cmd_arg {
  * may or may not be significant depending on the command being returned.
  */
 struct command {
-	/* What context this is happening in */
+	/** What context this is happening in */
 	cmd_context context;
 
-	/* A valid command code. */
+	/** A valid command code. */
 	cmd_code code;
 
-	/* Number of times to attempt to repeat command. */
+	/** Number of times to attempt to repeat command. */
 	int nrepeats;
 
-	/*
+	/**
 	 * 0: can be target for CMD_REPEAT and can trigger bloodlust
-	 * 1: can not be target for CMD_REPEAT and can trigger bloodlust
-	 * >1: can not be target for CMD_REPEAT and can not trigger bloodlust
+	 * 1: cannot be target for CMD_REPEAT and can trigger bloodlust
+	 * >1: cannot be target for CMD_REPEAT and cannot trigger bloodlust
 	 */
 	int background_command;
 
-	/* Arguments */
+	/** Arguments */
 	struct cmd_arg arg[CMD_MAX_ARGS];
 };
 
@@ -273,7 +273,7 @@ enum cmd_return_codes {
 typedef void (*cmd_handler_fn)(struct command *cmd);
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Command type functions
  * ------------------------------------------------------------------------ */
@@ -285,7 +285,7 @@ void cmd_release(struct command *cmd);
 const char *cmd_verb(cmd_code cmd);
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Command queue functions
  * ------------------------------------------------------------------------ */
@@ -300,74 +300,37 @@ struct command *cmdq_peek(void);
  */
 extern errr (*cmd_get_hook)(cmd_context c);
 
-/**
- * Gets the next command from the queue and processes it
- */
 bool cmdq_pop(cmd_context c);
 
-/**
- * Insert commands in the queue.
- */
 errr cmdq_push_copy(struct command *cmd);
 errr cmdq_push_repeat(cmd_code c, int nrepeats);
 errr cmdq_push(cmd_code c);
 
-
-/**
- * Process all commands presently in the queue.
- */
 void cmdq_execute(cmd_context ctx);
 
-/**
- * Remove all commands from the queue.  cmdq_release() also releases any
- * resources allocated.
- */
 void cmdq_flush(void);
 void cmdq_release(void);
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Command repeat manipulation
  * ------------------------------------------------------------------------ */
 
-/**
- * Remove any pending repeats from the current command.
- */
 void cmd_cancel_repeat(void);
 
-/**
- * Update the number of repeats pending for the current command.
- */
 void cmd_set_repeat(int nrepeats);
 
-/**
- * Call to disallow the current command from being repeated with the
- * "Repeat last command" command.
- */
 void cmd_disable_repeat(void);
-
-/**
- * Disallow current command from being repeated if it used item from
- * the floor.
- */
 void cmd_disable_repeat_floor_item(void);
 
-/**
- * Returns the number of repeats left for the current command.
- * i.e. zero if not repeating.
- */
 int cmd_get_nrepeats(void);
 
 
-
-/**
+/*
  * ------------------------------------------------------------------------
  * Command type functions
  * ------------------------------------------------------------------------ */
 
-/**
- * Set the args of a command.
- */
 void cmd_set_arg_choice(struct command *cmd, const char *arg, int choice);
 void cmd_set_arg_string(struct command *cmd, const char *arg, const char *str);
 void cmd_set_arg_direction(struct command *cmd, const char *arg, int dir);
@@ -377,9 +340,6 @@ void cmd_set_arg_item(struct command *cmd, const char *arg, struct object *obj);
 void cmd_set_arg_number(struct command *cmd, const char *arg, int amt);
 
 
-/**
- * Get the args of a command.
- */
 int cmd_get_arg_choice(struct command *cmd, const char *arg, int *choice);
 int cmd_get_arg_string(struct command *cmd, const char *arg, const char **str);
 int cmd_get_arg_direction(struct command *cmd, const char *arg, int *dir);
@@ -388,9 +348,6 @@ int cmd_get_arg_point(struct command *cmd, const char *arg, struct loc *grid);
 int cmd_get_arg_item(struct command *cmd, const char *arg, struct object **obj);
 int cmd_get_arg_number(struct command *cmd, const char *arg, int *amt);
 
-/**
- * Try a bit harder.
- */
 int cmd_get_direction(struct command *cmd, const char *arg, int *dir,
 					  bool allow_5);
 int cmd_get_target(struct command *cmd, const char *arg, int *target);
