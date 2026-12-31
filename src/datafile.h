@@ -22,12 +22,28 @@
 #include "object.h"
 #include "parser.h"
 
+/**
+ * Configuration for the parsing of a file; run_parser() requires that the
+ * init, run, and finish function pointers not be NULL; cleanup_parser()
+ * requires that the cleanup function pointer not be NULL
+ */
 struct file_parser {
-	const char *name;
-	struct parser *(*init)(void);
-	errr (*run)(struct parser *p);
+	const char *name;		/**< Name to use for diagnostic
+						messages */
+	struct parser *(*init)(void);	/**< Function to initialize the parser;
+						usually no more than a call to
+						parser_new() and parser_reg() */
+	errr (*run)(struct parser *p);	/**< Function to parse the file; usually
+						no more than a call to
+						parse_file() or
+						parse_file_quit_not_found() */
 	errr (*finish)(struct parser *p);
-	void (*cleanup)(void);
+					/**< Function for post-parsing actions;
+						at a minimum, release resources
+						allocated by init */
+	void (*cleanup)(void);		/**< Function to release resources
+						storing the result of the
+						parsing */
 };
 
 extern const char *parser_error_str[PARSE_ERROR_MAX];

@@ -37,22 +37,37 @@ enum {
 	EFINFO_TOUCH
 };
 
+/**
+ * Types of overlap between an effect chain and properties provided by
+ * by objects.
+ */
 enum effect_object_property_kind {
-	EFPROP_OBJECT_FLAG_EXACT, /* provides an object flag temporarily */
-	EFPROP_OBJECT_FLAG, /* provides an object flag (and something more) temporarily */
-	EFPROP_RESIST, /* provides a temporary elemental resist */
-	EFPROP_CURE_FLAG, /* cures a condition that's avoided by an object flag */
-	EFPROP_CURE_RESIST, /* cures a condition that's avoided by a resist */
-	EFPROP_CONFLICT_FLAG, /* conflicts with an object flag */
-	EFPROP_CONFLICT_RESIST, /* conflicts with an elemental resist */
-	EFPROP_CONFLICT_VULN, /* conflicts with an elemental vulnerability */
-	EFPROP_BRAND, /* provides a temporary brand */
-	EFPROP_SLAY, /* provides a temporary slay */
+	EFPROP_OBJECT_FLAG_EXACT,	/**< provides an object flag
+						temporarily */
+	EFPROP_OBJECT_FLAG,		/**< provides an object flag (and
+						something more) temporarily */
+	EFPROP_RESIST,			/**< provides a temporary elemental
+						resist */
+	EFPROP_CURE_FLAG,		/**< cures a condition that is avoided
+						by an object flag */
+	EFPROP_CURE_RESIST,		/**< cures a condition that is avoided
+						by a resist */
+	EFPROP_CONFLICT_FLAG,		/**< conflicts with an object flag */
+	EFPROP_CONFLICT_RESIST,		/**< conflicts with an elemental
+						resist */
+	EFPROP_CONFLICT_VULN,		/**< conflicts with an elemental
+						vulnerability */
+	EFPROP_BRAND,			/**< provides a temporary brand */
+	EFPROP_SLAY,			/**< provides a temporary slay */
 };
 
+/**
+ * Linked list entry for potential overlaps between an effect chain (for
+ * instance, an activation) and properties of an object.
+ */
 struct effect_object_property {
 	struct effect_object_property *next;
-	/*
+	/**
 	 * Is an object flag index for EFPROP_OBJECT_FLAG_EXACT,
 	 * EFPROP_OBJECT_FLAG, EFPROP_CURE_FLAG, or EFPROP_CONFLICT_FLAG.  Is
 	 * an element index for EFPROP_RESIST, EFPROP_CURE_RESIST,
@@ -60,13 +75,21 @@ struct effect_object_property {
 	 * for EFPROP_BRAND.  Is a slay index for EFPROP_SLAY.
 	 */
 	int idx;
-	/*
-	 * These are only relevant for EFPROP_RESIST, EFPROP_CURE_RESIST,
-	 * EFPROP_CONFLICT_RESIST, or EFPROP_CONFLICT_VULN.  They are the
-	 * inclusive range for resistant levels in the element that are
-	 * compatible with the effect.
+	/**
+	 * Minimum resistance level that is compatible with the effect for
+	 * EFPROP_RESIST, EFPROP_CURE_RESIST, EFPROP_CONFLICT_RESIST, or
+	 * EFPROP_CONFLICT_VULN
 	 */
-	int reslevel_min, reslevel_max;
+	int reslevel_min;
+	/**
+	 * Maximum resistance level that is compatible with the effect for
+	 * EFPROP_RESIST, EFPROP_CURE_RESIST, EFPROP_CONFLICT_RESIST, or
+	 * EFPROP_CONFLICT_VULN
+	 */
+	int reslevel_max;
+	/**
+	 * The type of potential overlap present
+	 */
 	enum effect_object_property_kind kind;
 };
 
