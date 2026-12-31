@@ -22,7 +22,6 @@
 void ui_init_birthstate_handlers(void);
 int textui_do_birth(void);
 
-//phantom
 extern bool arg_force_name;
 
 #endif

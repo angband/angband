@@ -22,16 +22,18 @@
 #include "ui-output.h"
 #include "z-textblock.h"
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Regions
- * ------------------------------------------------------------------------ */
-
-/**
- * These functions are used for manipulating regions on the screen, used 
+ * ------------------------------------------------------------------------
+ *
+ * These functions are used for manipulating regions on the screen, used
  * mostly (but not exclusively) by the menu functions.
  */
 
+/**
+ * Given a region with relative values, make them absolute
+ */
 region region_calculate(region loc)
 {
 	int w, h;
@@ -49,6 +51,9 @@ region region_calculate(region loc)
 	return loc;
 }
 
+/**
+ * Erase the contents of a region plus an additional column or row on each side
+ */
 void region_erase_bordered(const region *loc)
 {
 	region calc = region_calculate(*loc);
@@ -63,6 +68,9 @@ void region_erase_bordered(const region *loc)
 		Term_erase(calc.col, calc.row + i, calc.width);
 }
 
+/**
+ * Erase the contents of a region
+ */
 void region_erase(const region *loc)
 {
 	region calc = region_calculate(*loc);
@@ -72,6 +80,9 @@ void region_erase(const region *loc)
 		Term_erase(calc.col, calc.row + i, calc.width);
 }
 
+/**
+ * Check whether a (mouse) event is inside a region
+ */
 bool region_inside(const region *loc, const ui_event *key)
 {
 	if ((loc->col > key->mouse.x) || (loc->col + loc->width <= key->mouse.x))
@@ -85,12 +96,11 @@ bool region_inside(const region *loc, const ui_event *key)
 }
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Text display
- * ------------------------------------------------------------------------ */
-
-/**
+ * ------------------------------------------------------------------------
+ *
  * These functions are designed to display large blocks of text on the screen
  * all at once.  They are the ui-term specific layer on top of the z-textblock.c
  * functions.
@@ -195,7 +205,7 @@ struct keypress textui_textblock_show(textblock *tb, region orig_area, const cha
 				area.row + area.page_rows + 1, area.col);
 
 		/* Pager mode */
-		while (1) {			
+		while (1) {
 
 			display_area(textblock_text(tb), textblock_attrs(tb), line_starts,
 					line_lengths, n_lines, area, start_line);
@@ -240,11 +250,6 @@ struct keypress textui_textblock_show(textblock *tb, region orig_area, const cha
 
 
 /**
- * ------------------------------------------------------------------------
- * text_out hook for screen display
- * ------------------------------------------------------------------------ */
-
-/**
  * Print some (colored) text to the screen at the current cursor position,
  * automatically "wrapping" existing text (at spaces) when necessary to
  * avoid placing any text into the last column, and clearing every line
@@ -258,6 +263,8 @@ struct keypress textui_textblock_show(textblock *tb, region orig_area, const cha
  * This function will correctly handle strings that convert to wide character
  * strings which are 1024 characters long or less.  Strings converting to more
  * than 1024 wide characters will be truncated to 1024 wide characters.
+ *
+ * For use as text_out(), text_out_c(), or text_out_e()'s text_out_hook.
  */
 void text_out_to_screen(uint8_t a, const char *str)
 {
@@ -378,7 +385,7 @@ void text_out_to_screen(uint8_t a, const char *str)
 }
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Simple text display
  * ------------------------------------------------------------------------ */
@@ -396,7 +403,7 @@ void c_put_str(uint8_t attr, const char *str, int row, int col) {
 
 
 /**
- * As above, but in white
+ * As put_str(), but in white
  */
 void put_str(const char *str, int row, int col) {
 	c_put_str(COLOUR_WHITE, str, row, col);
@@ -415,7 +422,7 @@ void c_prt(uint8_t attr, const char *str, int row, int col) {
 }
 
 /**
- * As above, but in white
+ * As c_prt(), but in white
  */
 void prt(const char *str, int row, int col) {
 	c_prt(COLOUR_WHITE, str, row, col);
@@ -423,21 +430,10 @@ void prt(const char *str, int row, int col) {
 
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Screen loading/saving
  * ------------------------------------------------------------------------ */
-
-/**
- * Screen loading and saving can be done to an arbitrary depth but it's
- * important that every call to screen_save() is balanced by a call to
- * screen_load() or screen_load_all() later on.  'screen_save_depth' is used
- * by the game to keep track of whether it should try to update the map and
- * sidebar or not, so if you skip a screen_load or screen_load_all you will
- * not get proper game updates.
- *
- * Term_save() / Term_load() / Term_load_all() do all the heavy lifting here.
- */
 
 /**
  * Depth of the screen_save() stack
@@ -446,6 +442,14 @@ int16_t screen_save_depth;
 
 /**
  * Save the screen, and increase the "icky" depth.
+ *
+ * Screen loading and saving can be done to an arbitrary depth but it is
+ * important that every call to screen_save() is balanced by a call to
+ * screen_load() or screen_load_all() later on.  Whether or not the sidebar
+ * and map are updated depends on screen_save_depth, so if you skip a call
+ * screen_load() or screen_load_all() you will not get proper game updates.
+ *
+ * Term_save() does all the heavy lifting here.
  */
 void screen_save(void)
 {
@@ -457,6 +461,8 @@ void screen_save(void)
 
 /**
  * Load the screen, and decrease the "icky" depth.
+ *
+ * Term_load() does all the heavy lifting here.
  */
 void screen_load(void)
 {
@@ -468,6 +474,8 @@ void screen_load(void)
 /**
  * Load the screen by replaying all the saves in reverse order with a redraw
  * for each and decrease the "icky" depth.
+ *
+ * Term_load_all() does all the heavy lifting here.
  */
 void screen_load_all(void)
 {
@@ -481,7 +489,7 @@ bool textui_map_is_visible(void)
 	return (screen_save_depth == 0);
 }
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Miscellaneous things
  * ------------------------------------------------------------------------ */

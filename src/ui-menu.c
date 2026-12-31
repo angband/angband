@@ -32,15 +32,19 @@ const uint8_t curs_attrs[2][2] =
 	{ COLOUR_WHITE, COLOUR_L_BLUE }     /* Valid row */
 };
 
-/**
- * Some useful constants
- */
+/** Selectors for a menu:  all lowercase English letters */
 const char lower_case[] = "abcdefghijklmnopqrstuvwxyz";
+/** Selectors for a menu:  all uppercase English letters */
 const char upper_case[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+/** Selectors for a menu:  all English letters */
 const char all_letters[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+/**
+ * Selectors for a menu:  all English letters but those that correspond to
+ * horizontal or vertical motion commands in the game
+ */
 const char all_letters_nohjkl[] = "abcdefgimnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-/**
+/*
  * Forward declarations
  */
 static void display_menu_row(struct menu *menu, int pos, int top,
@@ -148,7 +152,7 @@ static bool handle_string(struct menu *m, const ui_event *event, int oid)
 	return false;
 }
 
-/* Virtual function table for displaying arrays of strings */
+/** Virtual function table for displaying arrays of strings */
 static const menu_iter menu_iter_strings =
 { 
 	NULL,              /* get_tag() */
@@ -434,7 +438,7 @@ static ui_event column_process_direction(struct menu *m, int dir)
 	return out;
 }
 
-/* Virtual function table for multi-column menu skin */
+/** Virtual function table for multi-column menu skin */
 static const menu_skin menu_skin_column =
 {
 	columns_get_cursor,
@@ -473,7 +477,7 @@ static bool no_valid_row(struct menu *menu, int count)
 	return true;
 }
 
-/* 
+/**
  * Return a new position in the menu based on the key
  * pressed and the flags and various handler functions.
  */
@@ -585,6 +589,12 @@ static void display_menu_row(struct menu *menu, int pos, int top,
 	menu->row_funcs->display_row(menu, oid, cursor, row, col, width);
 }
 
+/**
+ * Display a menu.
+ *
+ * If reset_screen is true, it will reset the screen to the previously saved
+ * state before displaying.
+ */
 void menu_refresh(struct menu *menu, bool reset_screen)
 {
 	int oid = menu->cursor;
@@ -624,6 +634,9 @@ void menu_refresh(struct menu *menu, bool reset_screen)
  * 
  * Mouse output is either moving, selecting, escaping, or nothing.  Returns
  * true if something changes as a result of the click.
+ *
+ * This would otherwise be an internal function, but the knowledge and store
+ * menus use it.
  */
 bool menu_handle_mouse(struct menu *menu, const ui_event *in,
 		ui_event *out)
@@ -687,6 +700,9 @@ static bool menu_handle_action(struct menu *m, const ui_event *in)
  *
  * Returns true if they key was intelligible as navigation, regardless of
  * whether any action was taken.
+ *
+ * This would otherwise be an internal function, but the knowledge and store
+ * menus use it.
  */
 bool menu_handle_keypress(struct menu *menu, const ui_event *in,
 		ui_event *out)
@@ -760,9 +776,29 @@ bool menu_handle_keypress(struct menu *menu, const ui_event *in,
 /**
  * Run a menu.
  *
- * If popup is true, the screen is saved before the menu is drawn, and
- * restored afterwards. Each time a popup menu is redrawn, it resets the
- * screen before redrawing.
+ * \param menu is the menu of interest.
+ * \param notify is a bitwise OR of ui_event_type events that you want
+ * menu_select to return to you if they are not handled inside the menu loop.
+ * For example, if you want to handle key events without specifying a
+ * menu_iter->handle function, you can set notify to EVT_KBRD, and any
+ * non-navigation keyboard events will stop the menu loop and return them to
+ * you.  EVT_ESCAPE, EVT_SELECT, and EVT_SWITCH are always added to what you
+ * specify in notify.  Event types that can be returned:
+ *   - EVT_ESCAPE:  no selection; go back
+ *   - EVT_SELECT:  menu->cursor is the selected menu item
+ *   - EVT_SWITCH:  switch beween menus (for instance in a menu hierarchy;
+ *     another example is switching between equipment, inventory, quiver, or
+ *     floor)
+ *   - EVT_MOVE:  the cursor has moved
+ *   - EVT_KBRD:  unhandled keyboard events
+ *   - EVT_MOUSE:  unhandled mouse events
+ *   - EVT_RESIZE:  resize events
+ * \param popup will, if true, save the screen before the menu is drawn and
+ * restore it afterwards.  Each time a popup menu is redrawn, it resets the
+ * screeen before redrawing.  That allows variably-sized information at the
+ * bottom of the menu.
+ *
+ * XXX remove `notify`.
  */
 ui_event menu_select(struct menu *menu, int notify, bool popup)
 {
@@ -840,7 +876,7 @@ ui_event menu_select(struct menu *menu, int notify, bool popup)
 /* ================== MENU ACCESSORS ================ */
 
 /**
- * Return the menu iter struct for a given iter ID.
+ * Given a predefined menu kind, return its iteration functions.
  */
 const menu_iter *menu_find_iter(menu_iter_id id)
 {
@@ -856,7 +892,7 @@ const menu_iter *menu_find_iter(menu_iter_id id)
 	return NULL;
 }
 
-/*
+/**
  * Return the skin behaviour struct for a given skin ID.
  */
 static const menu_skin *menu_find_skin(skin_id id)
@@ -876,7 +912,14 @@ static const menu_skin *menu_find_skin(skin_id id)
 	return NULL;
 }
 
-
+/**
+ * Set a filter on what items a menu can display.
+ *
+ * Use this if your menu private data has many items, but you want to display
+ * a subset at any given time, e.g. in an inventory menu.  `filter_list`
+ * should be an array of the zero-based indices to display, and `n` should be
+ * the number of elements in `filter_list`.
+ */
 void menu_set_filter(struct menu *menu, const int filter_list[], int n)
 {
 	menu->filter_list = filter_list;
@@ -885,6 +928,9 @@ void menu_set_filter(struct menu *menu, const int filter_list[], int n)
 	menu_ensure_cursor_valid(menu);
 }
 
+/**
+ * Remove a filter previously set by menu_set_filter().
+ */
 void menu_release_filter(struct menu *menu)
 {
 	menu->filter_list = NULL;
@@ -894,6 +940,9 @@ void menu_release_filter(struct menu *menu)
 
 }
 
+/**
+ * Set the menu cursor to the next valid row.
+ */
 void menu_ensure_cursor_valid(struct menu *m)
 {
 	int row;
@@ -942,12 +991,23 @@ static bool menu_calc_size(struct menu *menu)
 	return (menu->active.width > 0 && menu->active.page_rows > 0);
 }
 
+/**
+ * Ready a menu for display in the region specified.
+ *
+ * XXX not ready for dynamic resizing just yet
+ */
 bool menu_layout(struct menu *m, const region *loc)
 {
 	m->boundary = *loc;
 	return menu_calc_size(m);
 }
 
+/**
+ * Set menu private data and the number of menj items.
+ *
+ * Menu private data is then available from inside menu callbacks using
+ * menu_priv().
+ */
 void menu_setpriv(struct menu *menu, int count, void *data)
 {
 	menu->count = count;
@@ -956,11 +1016,17 @@ void menu_setpriv(struct menu *menu, int count, void *data)
 	menu_ensure_cursor_valid(menu);
 }
 
+/**
+ * Return menu private data previously set by menu_setpriv().
+ */
 void *menu_priv(struct menu *menu)
 {
 	return menu->menu_data;
 }
 
+/**
+ * Initialise a menu, using the skin and iter functions specified.
+ */
 void menu_init(struct menu *menu, skin_id id, const menu_iter *iter)
 {
 	const menu_skin *skin = menu_find_skin(id);
@@ -977,6 +1043,9 @@ void menu_init(struct menu *menu, skin_id id, const menu_iter *iter)
 	menu->cursor_x_offset = 0;
 }
 
+/**
+ * Allocate and return a new, initialised, menu.
+ */
 struct menu *menu_new(skin_id id, const menu_iter *iter)
 {
 	struct menu *m = mem_alloc(sizeof *m);
@@ -984,6 +1053,9 @@ struct menu *menu_new(skin_id id, const menu_iter *iter)
 	return m;
 }
 
+/**
+ * Allocate and return a new, initialised, scrollable menu of actions
+ */
 struct menu *menu_new_action(menu_action *acts, size_t n)
 {
 	struct menu *m = menu_new(MN_SKIN_SCROLL, menu_find_iter(MN_ITER_ACTIONS));
@@ -991,11 +1063,17 @@ struct menu *menu_new_action(menu_action *acts, size_t n)
 	return m;
 }
 
+/**
+ * Release a menu created by menu_new() or menu_new_action()
+ */
 void menu_free(struct menu *m)
 {
 	mem_free(m);
 }
 
+/**
+ * Allow adjustment for the cursor's default x offset.
+ */
 void menu_set_cursor_x_offset(struct menu *m, int offset)
 {
 	/* This value is used in the menu skin's display_list() function. */

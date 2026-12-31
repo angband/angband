@@ -53,6 +53,16 @@ static bool inkey_xtra;
 uint32_t inkey_scan;		/* See the "inkey()" function */
 bool inkey_flag;		/* See the "inkey()" function */
 
+/**
+ * If exiting a game because the UI is disconnecting and this hook is not NULL,
+ * an attempt to save the game will be done before close_game() is called.  If
+ * the save attempt is not successful, the hook function will be called.  If it
+ * returns true, disconnecting will be canceled and the game will proceed.
+ * Otherwise, the game exits.  Because this hook is called while the UI is
+ * disconnecting, collecting any input from the player should be done in a
+ * way that does not depend on Term_inkey() or the functions in game-input.h
+ * and ui-input.h.
+ */
 bool (*disconnect_denier_hook)(void) = NULL;
 
 /**

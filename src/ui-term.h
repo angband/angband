@@ -408,22 +408,8 @@ extern bool smlcurs;
 extern term *angband_term[ANGBAND_TERM_MAX];
 extern char angband_term_name[ANGBAND_TERM_MAX][16];
 extern uint32_t window_flag[ANGBAND_TERM_MAX];
-/**
- * If true, the front end's response to Term_xtra(TERM_XTRA_CLEAR, 0) affects
- * all terminals.  If false (the default value), that response only affects
- * the active terminal.
- */
 extern bool term_global_clear;
-/**
- * Flags whether the terminals are in a "disconnecting" state.  Modifies the
- * behavior of Term_inkey().
- */
 extern volatile sig_atomic_t terms_disconnecting;
-/**
- * Flags whether there's been a request to suspend the terminals.  Used by
- * front ends that do not use the default response to SIGTSTP.  See main.h's
- * struct module for more details about how to implement such front ends.
- */
 extern volatile sig_atomic_t terms_suspending;
 
 /**

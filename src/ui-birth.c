@@ -94,6 +94,9 @@ enum birth_rollers
 static void finish_with_random_choices(enum birth_stage current);
 static void point_based_start(void);
 static bool quickstart_allowed = false;
+/**
+ * If true, the character's name is fixed and cannot be changed.
+ */
 bool arg_force_name;
 
 /**
