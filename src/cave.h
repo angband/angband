@@ -56,7 +56,6 @@ enum {
 /**
  * Square flags
  */
-
 enum
 {
 	#define SQUARE(a,b) SQUARE_##a,
@@ -119,101 +118,202 @@ struct feature {
 
 	bitflag flags[TF_SIZE];	/**< Terrain flags */
 
-	uint8_t d_attr;	/**< Default feature attribute */
-	wchar_t d_char;	/**< Default feature character */
+	uint8_t d_attr;		/**< Default feature attribute */
+	wchar_t d_char;		/**< Default feature character */
 
-	char *walk_msg;	/**< Message on walking into feature */
-	char *run_msg;	/**< Message on running into feature */
-	char *hurt_msg;	/**< Message on being hurt by feature */
-	char *die_msg;	/**< Message on dying to feature */
-	char *confused_msg; /**< Message on confused monster move into feature */
-	char *look_prefix; /**< Prefix for name in look result */
-	char *look_in_preposition; /**< Preposition in look result when on the terrain */
-	int resist_flag;/**< Monster resist flag for entering feature */
+	char *walk_msg;		/**< Message on walking into feature */
+	char *run_msg;		/**< Message on running into feature */
+	char *hurt_msg;		/**< Message on being hurt by feature */
+	char *die_msg;		/**< Message on dying to feature */
+	char *confused_msg;	/**< Message on confused monster move into
+					feature */
+	char *look_prefix;	/**< Prefix for name in look result */
+	char *look_in_preposition;
+				/**< Preposition in look result when on the
+					terrain */
+	int resist_flag;	/**< Monster resist flag for entering feature */
 };
 
 extern struct feature *f_info;
 
+/**
+ * Light level categories for the displayed map
+ */
 enum grid_light_level
 {
-	LIGHTING_LOS = 0,   /* line of sight */
-	LIGHTING_TORCH,     /* torchlight */
-	LIGHTING_LIT,       /* permanently lit (when not in line of sight) */
-	LIGHTING_DARK,      /* dark */
+	LIGHTING_LOS = 0,   /**< Seen and lighted */
+	LIGHTING_TORCH,     /**< Seen and in the player's light radius */
+	LIGHTING_LIT,       /**< Used when other categories are inappropriate */
+	LIGHTING_DARK,      /**< Seen and in the necromancer player's UNLIGHT
+					detection radius */
 	LIGHTING_MAX
 };
 
+/**
+ * Summary of what the player believes is at a grid
+ */
 struct grid_data {
-	uint32_t m_idx;			/* Monster index */
-	uint32_t f_idx;			/* Feature index */
-	struct object_kind *first_kind;	/* The kind of the first item on the grid */
-	struct trap *trap;		/* Trap */
-	bool multiple_objects;	/* Is there more than one item there? */
-	bool unseen_object;		/* Is there an unaware object there? */
-	bool unseen_money;		/* Is there some unaware money there? */
+	uint32_t m_idx;			/**< Monster index */
+	uint32_t f_idx;			/**< Feature index */
+	struct object_kind *first_kind;	/**< The kind of the first item on the
+						grid whose kind is known; NULL
+						if there is no object with a
+						known kind */
+	struct trap *trap;		/**< Trap or NULL if no trap */
+	bool multiple_objects;		/**< Is there more than one item
+						there? */
+	bool unseen_object;		/**< Is there an object present whose
+						kind is unknown? */
+	bool unseen_money;		/**< Is there money present whose kind
+						is unknown? */
 
-	enum grid_light_level lighting; /* Light level */
-	bool in_view; 			/* Can the player can currently see the grid? */
-	bool is_player;
-	bool hallucinate;
+	enum grid_light_level lighting;	/**< Light level */
+	bool in_view; 			/**< Can the player can currently
+						see the grid? */
+	bool is_player;			/**< Does the grid have the player? */
+	bool hallucinate;		/**< Is the player hallucinating? */
 };
 
+/**
+ * Record what is at a grid
+ */
 struct square {
-	struct object *obj;
-	struct trap *trap;
-	int light;
+	struct object *obj;	/**< NULL or a linked list of objects at the
+					grid */
+	struct trap *trap;	/**< NULL of a linked list of the traps at the
+					grid */
+	int light;		/**< Light intensity at the grid; values less
+					than or equal to zero are dark */
 	bitflag info[SQUARE_SIZE];
-	uint8_t feat;
-	int16_t mon;
+				/**< The SQUARE_ flags applied to the grid */
+	uint8_t feat;		/**< Feature index for the terrain at the
+					grid */
+	int16_t mon;		/**< -1 for player; 0 for no monster; positive
+					value, the index in the containing
+					chunk's monster array, for a monster */
 };
 
+/**
+ * Array of arrays with the same dimensions as the cave
+ */
 struct heatmap {
 	uint16_t **grids;
 };
 
+/**
+ * Linked list entry for a conntection between levels; primarily used by
+ * persistent levels
+ */
 struct connector {
 	struct connector *next;
-	struct loc grid;
-	bitflag info[SQUARE_SIZE];
-	uint8_t feat;
+	struct loc grid;		/**< Location of the link */
+	bitflag info[SQUARE_SIZE];	/**< SQUARE_ flags set for the
+						location */
+	uint8_t feat;			/**< The terrain index for a link (a
+						down staircase, for example);
+						interpreted differently
+						depending on context:  for
+						connector information in a
+						chunk or the one_off_above or
+						one_off_below members in struct
+						dun_data, it is the terrain
+						present in that chunk or level;
+						for the join member in struct
+						dun_data, it is the terrain
+						needed to link to an adjacent
+						level */
 };
 
+/**
+ * A piece, frequently an entire level, of the dungeon
+ */
 struct chunk {
-	char *name;
-	int32_t turn;
-	int depth;
+	char *name;			/**< NULL or the name of this piece;
+						used as the key when saving
+						or retrieving the piece from
+						the storage for persistent
+						levels */
+	int32_t turn;			/**< The turn number this piece was
+						generated or, if the piece
+						has been stored for future use,
+						the turn number it was put
+						into storage */
+	int depth;			/**< The depth, in [0,
+						z_info->max_depth - 1], at
+						which this piece was
+						generated */
 
-	uint8_t feeling;
-	uint32_t obj_rating;
-	uint32_t mon_rating;
-	bool good_item;
+	uint8_t feeling;		/**< Encoded object and monster feeling
+						for the piece: feeling % 10 is
+						the monster feeling and
+						feeling / 10 is the object
+						feeling */
+	uint32_t obj_rating;		/**< The total score (higher indicating
+						more "value") for the objects
+						present on the floor when
+						generation finished */
+	uint32_t mon_rating;		/**< The total score (higher indicating
+						more "danger") for the monsters
+						present when generation
+						finished */
+	bool good_item;			/**< Was this piece generated with at
+						least one artifact on the
+						floor? */
 
-	int height;
-	int width;
+	int height;			/**< Vertical extent, in grids */
+	int width;			/**< Horizontal extent, in grids */
 
-	uint16_t feeling_squares; /* How many feeling squares the player has visited */
-	int *feat_count;
+	uint16_t feeling_squares;	/**< How many feeling squares the
+						player has visited */
+	int *feat_count;		/**< Array with FEAT_MAX + 1 elements;
+						feat_count[i] records how
+						many times the feature with
+						index i appears */
 
-	struct square **squares;
-	struct heatmap noise;
-	struct heatmap scent;
-	struct loc decoy;
+	struct square **squares;	/**< Array (height elements) of
+						arrays (each with width
+						elements) of standard
+						information for each location */
+	struct heatmap noise;		/**< Noise level from the player at
+						each location */
+	struct heatmap scent;		/**< Amount of scent left by the player
+						at each location */
+	struct loc decoy;		/**< (0,0) for no player's decoy, or
+						the location of the player's
+						decoy */
 
-	struct object **objects;
-	uint16_t obj_max;
+	struct object **objects;	/**< If obj_max > 0, an array of
+						obj_max + 1 elements for objects
+						present or NULL entries
+						available for reuse */
+	uint16_t obj_max;		/**< If greater than zero, one less
+						than the number of entries in
+						objects */
 
-	struct monster *monsters;
-	uint16_t mon_max;
-	uint16_t mon_cnt;
-	int mon_current;
-	int num_repro;
+	struct monster *monsters;	/**< Array of z_info->level_monster_max
+						elements for monsters present
+						or zeroed-out entries available
+						for reuse */
+	uint16_t mon_max;		/**< Largest index into monsters
+						currently in use */
+	uint16_t mon_cnt;		/**< Number of alive monsters present */
+	int mon_current;		/**< If positive, the index into
+						monsters for the monster
+						currently acting out its turn */
+	int num_repro;			/**< Number of monsters present whose
+						race has the RF_MULTIPLY flag */
 
 	struct monster_group **monster_groups;
+					/**< Array of z_info->level_monster_max
+						elements for the monster groupps
+						present or NULL entries
+						available for reuse */
 
-	struct connector *join;
+	struct connector *join;		/**< Linked list of connections to other
+						levels */
 };
 
-/*** Feature Indexes (see "lib/gamedata/terrain.txt") ***/
+/** Feature Indexes (see "lib/gamedata/terrain.txt") */
 enum {
 	#define FEAT(x) FEAT_##x,
 	#include "list-terrain.h"
