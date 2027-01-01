@@ -379,6 +379,9 @@ sound:MON_INSULT:mco_strange_thwoink
 # Attack - moan
 sound:MON_MOAN:mco_strange_music
 
+# Attack - spread joy
+sound:MON_SPREAD_JOY:mco_strange_music
+
 # Attack - shriek
 sound:SHRIEK:mco_mouse_squeaks
 

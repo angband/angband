@@ -516,6 +516,7 @@ sleepiness:3
 depth:0
 rarity:1
 experience:0
+blow:SPREAD_JOY
 flags:SEASONAL
 flags:UNIQUE
 flags:DROP_1 | DROP_GOOD | ONLY_ITEM

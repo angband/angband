@@ -196,3 +196,16 @@ act:asks if {target} {has} seen his dogs
 act:mumbles something about mushrooms
 desc:moan
 
+name:SPREAD_JOY
+cut:0
+stun:0
+miss:0
+phys:0
+msg:MON_SPREAD_JOY
+act:wishes {target} a merry Christmas
+act:says 'Ho, Ho, Ho!'
+act:jingles some bells
+act:asks 'What would you like for Christmas?'
+act:looks around for cookies and milk
+act:whispers 'I would rather be Krampus.'
+desc:spread joy
