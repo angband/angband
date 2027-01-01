@@ -484,6 +484,11 @@ Blue Baron has detailed instructions for setting this up at:
 
     src/win/angband_visual_studio_step_by_step.txt
 
+Eastwind921 contributed a different set of instructions using Visual Studio
+2019 and pulling the code from GitHub:
+
+    src/win/vs2019/building_with_visual_studio_2019.txt
+
 Debug build
 ~~~~~~~~~~~
 
