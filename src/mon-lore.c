@@ -291,6 +291,8 @@ static int blow_color(struct player *p, int blow_idx)
 void lore_learn_spell(struct monster_lore *lore, struct player *p,
 		const struct monster_race *race, int flag, bool incr)
 {
+	static bitflag ball_or_breath_mask[RSF_SIZE];
+	static bool initialize_masks = true;
 	bool learned_something = rsf_on(lore->spell_flags, flag);
 
 	if (rsf_has(race->spell_flags, flag)) {
@@ -310,6 +312,25 @@ void lore_learn_spell(struct monster_lore *lore, struct player *p,
 						learned_something = true;
 					}
 					++lore->cast_spell;
+				}
+			}
+
+			/*
+			 * Ball spells have an altered radius if the monster
+			 * race has RF_POWERFUL flag and breath spells have a
+			 * greater diameter of source, so learn about that flag
+			 * if such a spell was observed.
+			 */
+			if (initialize_masks) {
+				create_mon_spell_mask(ball_or_breath_mask,
+					RST_BREATH, RST_ONLY_BALL, RST_NONE);
+				initialize_masks = false;
+			}
+			if (rsf_has(ball_or_breath_mask, flag)) {
+				if (rf_on(lore->flags, RF_POWERFUL)
+						&& rf_has(race->flags,
+						RF_POWERFUL)) {
+					learned_something = true;
 				}
 			}
 		}
@@ -2087,6 +2108,11 @@ void lore_append_spells(textblock *tb, const struct monster_race *race,
 		}
 
 		textblock_append(tb, ".  ");
+	}
+
+	if (rf_has(known_flags, RF_POWERFUL)) {
+		textblock_append(tb, "%s elemental attacks are powerful.  ",
+			lore_pronoun_possessive(msex, true));
 	}
 
 	/* Restore the previous reference. */
