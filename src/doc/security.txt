@@ -154,10 +154,11 @@ Advise:
 Further reading:
 
 Smashing The Stack For Fun And Profit
-http://www.2600.net/phrack/p49-14.html
+https://phrack.org/issues/49/smashing-the-stack-for-fun-and-profit#article
 
 Buffer Overflows: Attacks and Defenses for the Vulnerability of the Decade
-http://immunix.org/StackGuard/discex00.pdf
+IEEE's link (paywall):  https://ieeexplore.ieee.org/document/821514
+Another link:  https://crypto.stanford.edu/cs155old/cs155-spring11/papers/cowan-vulnerability.pdf
 
 
 2.2 Allowing the user write access to parts of the programs memory
