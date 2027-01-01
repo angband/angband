@@ -26,10 +26,15 @@ struct sdlpui_window;
  * Set out the types of values that can be retrieved with sdlpui_get_values()
  * or modified with sdlpui_set_values().
  */
-#define SDLPUI_VC_MAXIMUM (INT_MIN + 20)
-#define SDLPUI_VC_MINIMUM (INT_MIN + 19)
-#define SDLPUI_VC_NULL (INT_MIN + 18)
-#define SDLPUI_VC_VALUE (INT_MIN + 17)
+#define SDLPUI_VC_COUNT (INT_MIN + 20)
+#define SDLPUI_VC_MAXIMUM (INT_MIN + 19)
+#define SDLPUI_VC_MINIMUM (INT_MIN + 18)
+#define SDLPUI_VC_NULL (INT_MIN + 17)
+#define SDLPUI_VC_SELECTION (INT_MIN + 16)
+#define SDLPUI_VC_SLIDER_SIZE (INT_MIN + 15)
+#define SDLPUI_VC_VALUE (INT_MIN + 14)
+#define SDLPUI_VC_VIEW_COUNT (INT_MIN + 13)
+#define SDLPUI_VC_VIEW_START (INT_MIN + 12)
 
 /**
  * Set out predefined values for the type_code field of struct sdlpui_control.
@@ -40,6 +45,8 @@ extern Uint32 SDLPUI_CTRL_IMAGE;
 extern Uint32 SDLPUI_CTRL_LABEL;
 extern Uint32 SDLPUI_CTRL_MENU_BUTTON;
 extern Uint32 SDLPUI_CTRL_PUSH_BUTTON;
+extern Uint32 SDLPUI_CTRL_SCROLL_BAR;
+extern Uint32 SDLPUI_CTRL_SCROLLED_LIST;
 
 /**
  * Set out possible values for the subtype_code field of struct
@@ -451,12 +458,119 @@ struct sdlpui_push_button {
 };
 
 /**
+ * Holds the private data for a sdlpui_control used to represent a scroll bar
+ * in general dialogs.  The corresponding type_code value is
+ * SDLPUI_CTRL_SCROLL_BAR.
+ */
+struct sdlpui_scroll_bar {
+	/**
+	 * Invoked when reporting a change to the slider's position.  Last
+	 * argument is the new position.
+	 */
+	void (*callback)(struct sdlpui_control*, struct sdlpui_dialog*,
+		struct sdlpui_window*, enum sdlpui_action_hint, int);
+	struct sdlpui_dialog *parentd;	/**< remember parent dialog for use in
+						updates while dragging */
+	struct sdlpui_window *parentw;	/**< remember parent window for use in
+						updates while dragging */
+	SDL_TimerID drag_timer;	/**< timer installed to broadcast the scroll
+					bar position if there is a pause while
+					dragging the slider */
+	Uint32 stamp_motion;	/**< time stamp for last slider drag */
+	unsigned int slsz;	/**< number of elements from the range covered
+					by the slider minus one; must be
+					<= range */
+	unsigned int range;	/**< derived value; max - min as an unsigned */
+	unsigned int curr;	/**< current slider's position; <= range
+					- slsz */
+	unsigned int old;	/**< previously reported slider's position */
+	int min;		/**< minimum of the range represented by the
+					scroll bar */
+	int max;		/**< maximum of the range represented by the
+					scroll bar */
+	int tag;		/**< this is a hook for the application to
+					differentiate scroll bars with the
+					same callback. */
+	SDL_bool disabled;	/**< if SDL_TRUE, no response to events and
+					different look */
+	SDL_bool hor;		/**< if SDL_TRUE, scroll bar is layed out
+					horizontally rather than vertically */
+	SDL_bool reversed;	/**< if SDL_TRUE, top/left corresponds to
+					maximum and bottom/right corresponds to
+					minimum */
+};
+
+/**
+ * Holds the private data for a sdlpui_control used to represent a scrolled
+ * list in general dialogs.  The corresponding type_code value is
+ * SDLPUI_CTRL_SCROLL_LIST.
+ */
+struct sdlpui_scrolled_list {
+	/**
+	 * Invoked to render an element.  The rectangle points to the
+	 * destination for the rendering.  There will be a clip rectangle
+	 * in place to limit what is rendered to the bounds of the scrolled
+	 * list.  The first int is the index, [0, count - 1], of the element
+	 * to be rendered.  The boolean is not SDL_FALSE if the item is selected
+	 * and SDL_FALSE if it is not selected.  The last argument is the
+	 * closure argument passed to sdlpui_create_scrolled_list().
+	 */
+	void (*render_cb)(struct sdlpui_control*, struct sdlpui_dialog*,
+		struct sdlpui_window*, SDL_Renderer*, const SDL_Rect*, int,
+		SDL_bool, void*);
+	/**
+	 * Invoked in response to selection of an element.  May be NULL.  In
+	 * that case, change of the selection via mouse or keyboard is
+	 * disabled.  The int is the index of the element (in [0, count - 1])
+	 * or -1 if canceling a selection.  The last argument is the closure
+	 * argument passed to sdlpui_pui_create_scrolled_list().
+	 */
+	void (*select_cb)(struct sdlpui_control*, struct sdlpui_dialog*,
+		struct sdlpui_window*, enum sdlpui_action_hint, int, void*);
+	/**
+	 * Invoked in response to a change in the start of the viewport.  May
+	 * be NULL.  The int is the index of the element (in [0, count - 1])
+	 * for the start of the viewport.  The last argument is the closure
+	 * argument passed to sdlpui_create_scrolled_list().
+	 */
+	void (*view_cb)(struct sdlpui_control*, struct sdlpui_dialog*,
+		struct sdlpui_window*, enum sdlpui_action_hint, int, void*);
+	/** Passed as the last argument to render_cb, select_cb, and view_cb. */
+	void *closure;
+	/**
+	 * This is a hook for the application to differentiate scrolled lists.
+	 */
+	int tag;
+	int count;	/**< the number of elements in the list */
+	int ldim;	/**< screen width (if horizontal list) or height (if
+				vertical list) for what is shown from the
+				list */
+	int sdim;	/**< screen width (if horizontal list) or height (if
+				vertical list) for an element */
+	int xdim;	/**< natural screen height (if horizontal list) or
+				width (if vertical list) for the list */
+	int ivis;	/**< index for the first element visible in the list */
+	int selection;	/**< the currently selected element from the list or -1
+				for no selection */
+	SDL_bool disabled;
+			/**< if SDL_TRUE, no response to events and different
+				look */
+	SDL_bool hor;	/**< if SDL_TRUE, the list is presented horizontally
+				rather than vertically */
+};
+
+/**
  * For use with sdlpui_help_get_values() and sdlpui_help_set_values().
  */
 struct sdlpui_values {
+	struct { int val; int set; } count;
 	struct { int val; int set; } maximum;
 	struct { int val; int set; } minimum;
+	struct { int val; int set; } selection;
+	struct { unsigned int val; int set; } slider_size;
 	struct { int val; int set; } value;
+	struct { int val; int set; } view_count;
+	struct { int val; int set; } view_start;
 };
 
 SDL_bool sdlpui_is_in_control(const struct sdlpui_control *c,
@@ -498,34 +612,53 @@ void sdlpui_create_image(struct sdlpui_control *c, SDL_Texture *image,
 void sdlpui_create_label(struct sdlpui_control *c, const char *caption,
 		enum sdlpui_hor_align halign);
 void sdlpui_create_push_button(struct sdlpui_control *c, const char *caption,
-		enum sdlpui_hor_align halign, void (*callback)(
-		struct sdlpui_control*, struct sdlpui_dialog*,
-		struct sdlpui_window*, enum sdlpui_action_hint), int tag,
-		SDL_bool disabled);
+		enum sdlpui_hor_align halign,
+		void (*callback)(
+			struct sdlpui_control*, struct sdlpui_dialog*,
+			struct sdlpui_window*, enum sdlpui_action_hint),
+		int tag, SDL_bool disabled);
+void sdlpui_create_scroll_bar(struct sdlpui_control *c,
+		void (*callback)(struct sdlpui_control*, struct sdlpui_dialog*,
+			struct sdlpui_window*, enum sdlpui_action_hint, int),
+		int tag, SDL_bool disabled, SDL_bool horizontal,
+		SDL_bool reversed, int curr_value, int min_value, int max_value,
+		unsigned int slider_size);
+void sdlpui_create_scrolled_list(struct sdlpui_control *c,
+		void (*renderer)(struct sdlpui_control*, struct sdlpui_dialog*,
+			struct sdlpui_window*, SDL_Renderer*, const SDL_Rect*,
+			int, SDL_bool, void*),
+		void (*select_cb)(struct sdlpui_control*,
+			struct sdlpui_dialog*, struct sdlpui_window*,
+			enum sdlpui_action_hint, int, void*),
+		void (*view_cb)(struct sdlpui_control*,
+			struct sdlpui_dialog*, struct sdlpui_window*,
+			enum sdlpui_action_hint, int, void*),
+		void* closure, int tag, SDL_bool disabled, SDL_bool horizontal,
+		int count, int ldim, int sdim, int xdim, int selection);
 
 /* Constructors for controls in menus */
 void sdlpui_create_menu_button(struct sdlpui_control *c, const char *caption,
 		enum sdlpui_hor_align halign, void (*callback)(
-		struct sdlpui_control*, struct sdlpui_dialog*,
-		struct sdlpui_window*, enum sdlpui_action_hint), int tag,
-		SDL_bool disabled);
+			struct sdlpui_control*, struct sdlpui_dialog*,
+			struct sdlpui_window*, enum sdlpui_action_hint),
+		int tag, SDL_bool disabled);
 void sdlpui_create_menu_indicator(struct sdlpui_control *c, const char *caption,
 		enum sdlpui_hor_align halign, int tag, SDL_bool curr_value);
 void sdlpui_create_menu_ranged_int(struct sdlpui_control *c,
 		const char *caption, enum sdlpui_hor_align halign,
 		void (*callback)(struct sdlpui_control*, struct sdlpui_dialog*,
-		struct sdlpui_window*, enum sdlpui_action_hint), int tag,
-		SDL_bool disabled,
-		int curr_value, int min_value, int max_value);
+			struct sdlpui_window*, enum sdlpui_action_hint),
+		int tag, SDL_bool disabled, int curr_value, int min_value,
+		int max_value);
 void sdlpui_create_menu_toggle(struct sdlpui_control *c, const char *caption,
 		enum sdlpui_hor_align halign, void (*callback)(
-		struct sdlpui_control*, struct sdlpui_dialog*,
-		struct sdlpui_window*, enum sdlpui_action_hint), int tag,
-		SDL_bool disabled, SDL_bool curr_value);
+			struct sdlpui_control*, struct sdlpui_dialog*,
+			struct sdlpui_window*, enum sdlpui_action_hint),
+		int tag, SDL_bool disabled, SDL_bool curr_value);
 void sdlpui_create_submenu_button(struct sdlpui_control *c, const char *caption,
 		enum sdlpui_hor_align halign, struct sdlpui_dialog *(*creator)(
-		struct sdlpui_control*, struct sdlpui_dialog*, struct
-		sdlpui_window*, int ul_x_win, int ul_y_win),
+			struct sdlpui_control*, struct sdlpui_dialog*, struct
+			sdlpui_window*, int ul_x_win, int ul_y_win),
 		enum sdlpui_child_menu_placement placement, int tag,
 		SDL_bool disabled);
 

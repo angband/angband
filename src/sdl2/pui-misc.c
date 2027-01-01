@@ -85,9 +85,15 @@ int sdlpui_init(void)
 			sdlpui_register_code("SDLPUI_CTRL_MENU_BUTTON");
 		SDLPUI_CTRL_PUSH_BUTTON =
 			sdlpui_register_code("SDLPUI_CTRL_PUSH_BUTTON");
+		SDLPUI_CTRL_SCROLL_BAR =
+			sdlpui_register_code("SDLPUI_CTRL_SCROLL_BAR");
+		SDLPUI_CTRL_SCROLLED_LIST =
+			sdlpui_register_code("SDLPUI_CTRL_SCROLLED_LIST");
 		if (!SDLPUI_CTRL_IMAGE || !SDLPUI_CTRL_LABEL
 				|| !SDLPUI_CTRL_MENU_BUTTON
-				|| !SDLPUI_CTRL_PUSH_BUTTON) {
+				|| !SDLPUI_CTRL_PUSH_BUTTON
+				|| !SDLPUI_CTRL_SCROLL_BAR
+				|| !SDLPUI_CTRL_SCROLLED_LIST) {
 			sdlpui_quit();
 			return 1;
 		}

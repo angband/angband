@@ -21,6 +21,7 @@
 #include "pui-dlg.h"
 #include "pui-foc.h"
 #include "pui-misc.h"
+#include <limits.h>
 
 
 static const char *get_image_type_name(const struct sdlpui_control *c);
@@ -121,10 +122,87 @@ static int get_mb_tag(const struct sdlpui_control *c);
 static int set_mb_tag(struct sdlpui_control *c, int new_tag);
 static void cleanup_mb(struct sdlpui_control *c);
 
+static SDL_bool handle_sb_key(struct sdlpui_control *c, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, const SDL_KeyboardEvent *e);
+static SDL_bool handle_sb_mouseclick(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const struct SDL_MouseButtonEvent *e);
+static SDL_bool handle_sb_mousemove(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const struct SDL_MouseMotionEvent *e);
+static SDL_bool handle_sb_mousewheel(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const struct SDL_MouseWheelEvent *e);
+static const char *get_sb_type_name(const struct sdlpui_control *c);
+static int get_sb_values(const struct sdlpui_control *c,
+		const struct sdlpui_dialog *d, const struct sdlpui_window *w,
+		va_list vp);
+static SDL_bool set_sb_values(struct sdlpui_control *c, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, SDL_bool notify,
+		enum sdlpui_action_hint hint, va_list vp);
+static void render_sb(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_Renderer *r);
+static int get_sb_interactable_component(struct sdlpui_control *c,
+		SDL_bool first);
+static int step_within_sb(struct sdlpui_control *c, SDL_bool forward);
+static int get_sb_interactable_component_at(struct sdlpui_control *c, Sint32 x,
+		Sint32 y);
+static void query_sb_natural_size(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		int *width, int *height);
+static SDL_bool is_sb_disabled(const struct sdlpui_control *c);
+static SDL_bool set_sb_disabled(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_bool disabled);
+static int get_sb_tag(const struct sdlpui_control *c);
+static int set_sb_tag(struct sdlpui_control *c, int new_tag);
+static void cleanup_sb(struct sdlpui_control *c);
+
+static int get_sl_nvis(const struct sdlpui_control *c, int round);
+static SDL_bool handle_sl_key(struct sdlpui_control *c, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, const SDL_KeyboardEvent *e);
+static SDL_bool handle_sl_mouseclick(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const struct SDL_MouseButtonEvent *e);
+static SDL_bool handle_sl_mousemove(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const struct SDL_MouseMotionEvent *e);
+static SDL_bool handle_sl_mousewheel(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const struct SDL_MouseWheelEvent *e);
+static const char *get_sl_type_name(const struct sdlpui_control *c);
+static int get_sl_values(const struct sdlpui_control *c,
+		const struct sdlpui_dialog *d, const struct sdlpui_window *w,
+		va_list vp);
+static SDL_bool set_sl_values(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_bool notify, enum sdlpui_action_hint hint, va_list vp);
+static void render_sl(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_Renderer *r);
+static int get_sl_interactable_component(struct sdlpui_control *c,
+		SDL_bool first);
+static int step_within_sl(struct sdlpui_control *c, SDL_bool forward);
+static int get_sl_interactable_component_at(struct sdlpui_control *c, Sint32 x,
+		Sint32 y);
+static void query_sl_natural_size(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		int *width, int *height);
+static SDL_bool is_sl_disabled(const struct sdlpui_control *c);
+static SDL_bool set_sl_disabled(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_bool disabled);
+static int get_sl_tag(const struct sdlpui_control *c);
+static int set_sl_tag(struct sdlpui_control *c, int new_tag);
+static void cleanup_sl(struct sdlpui_control *c);
+
 Uint32 SDLPUI_CTRL_IMAGE = 0;
 Uint32 SDLPUI_CTRL_LABEL = 0;
 Uint32 SDLPUI_CTRL_MENU_BUTTON = 0;
 Uint32 SDLPUI_CTRL_PUSH_BUTTON = 0;
+Uint32 SDLPUI_CTRL_SCROLL_BAR = 0;
+Uint32 SDLPUI_CTRL_SCROLLED_LIST = 0;
 
 /** Function table for sdlpui_image */
 static const struct sdlpui_control_funcs image_funcs = {
@@ -244,6 +322,67 @@ static const struct sdlpui_control_funcs menu_button_funcs = {
 	get_mb_tag,
 	set_mb_tag,
 	cleanup_mb
+};
+
+/** Function table for sdlpui_scroll_bar */
+const struct sdlpui_control_funcs scroll_bar_funcs = {
+	handle_sb_key,
+	NULL,
+	NULL,
+	handle_sb_mouseclick,
+	handle_sb_mousemove,
+	handle_sb_mousewheel,
+	get_sb_type_name,
+	NULL,
+	NULL,
+	get_sb_values,
+	set_sb_values,
+	render_sb,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	get_sb_interactable_component,
+	step_within_sb,
+	get_sb_interactable_component_at,
+	NULL,
+	query_sb_natural_size,
+	is_sb_disabled,
+	set_sb_disabled,
+	get_sb_tag,
+	set_sb_tag,
+	cleanup_sb
+};
+
+
+/** Function table for sdlpui_scrolled_list */
+const struct sdlpui_control_funcs scrolled_list_funcs = {
+	handle_sl_key,
+	NULL,
+	NULL,
+	handle_sl_mouseclick,
+	handle_sl_mousemove,
+	handle_sl_mousewheel,
+	get_sl_type_name,
+	NULL,
+	NULL,
+	get_sl_values,
+	set_sl_values,
+	render_sl,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	get_sl_interactable_component,
+	step_within_sl,
+	get_sl_interactable_component_at,
+	NULL,
+	query_sl_natural_size,
+	is_sl_disabled,
+	set_sl_disabled,
+	get_sl_tag,
+	set_sl_tag,
+	cleanup_sl
 };
 
 
@@ -2102,6 +2241,3106 @@ static void cleanup_mb(struct sdlpui_control *c)
 
 
 /**
+ * Helper for scroll bars:  convert between coordinate systems
+ * \param inc is the input coordinate and must be less than equal to inr
+ * \param inr is the allowed range for the input coordinate
+ * \param outr is the allowed range for the output coordinate
+ * \param reversed will, if not zero, causes the minimum of the input range
+ * to be mapped to the maximum of the output range and the maximum of the
+ * input range to be mapped to the minimum of the output range.
+ * \return the output coordinate.  It will be in [0, outr].
+ */
+static unsigned int sb_convert_coordinate(unsigned int inc,
+		unsigned int inr, unsigned int outr, int reversed)
+{
+	unsigned int result;
+
+	if (!inr || !outr) {
+		result = 0;
+	} else if (inc <= UINT_MAX / outr) {
+		unsigned int p = inc * outr;
+
+		result = p / inr;
+		if (p % inr >= (inr + 1) / 2) {
+			SDL_assert(result < outr);
+			++result;
+		}
+	} else {
+		double d_result = (inc * (double)outr) / inr;
+		double d_floor = SDL_floor(d_result);
+
+		SDL_assert(d_floor <= (double)outr);
+		result = (unsigned int)d_floor;
+		if (d_result - d_floor >= 0.5) {
+			SDL_assert(result < outr);
+			++result;
+		}
+	}
+	return (reversed) ? outr - result : result;
+}
+
+
+/**
+ * Helper for scroll bars:  compute layout and, optionally, convert screen
+ * coordinate to coordinate within the bar.
+ */
+static void sb_compute_layout(int *button_size, int *between_button_size,
+		Sint32 *coord, const struct sdlpui_control *c,
+		Sint32 x, Sint32 y)
+{
+	struct sdlpui_scroll_bar *sbp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+
+	if (sbp->hor) {
+		if (coord) {
+			if (x < c->rect.x) {
+				*coord = -1;
+			} else if (x < c->rect.x + c->rect.w) {
+				*coord = x - c->rect.x;
+			} else {
+				*coord = c->rect.w;
+			}
+		}
+		if (c->rect.h <= SDLPUI_DEFAULT_CTRL_BORDER * 2) {
+			*button_size = 1;
+		} else {
+			*button_size = c->rect.h;
+		}
+		if (c->rect.w <= *button_size * 2) {
+			*between_button_size = 0;
+		} else {
+			*between_button_size = c->rect.w - (*button_size * 2);
+		}
+	} else {
+		if (coord) {
+			if (y < c->rect.y) {
+				*coord = -1;
+			} else if (y < c->rect.y + c->rect.h) {
+				*coord = y - c->rect.y;
+			} else {
+				*coord = c->rect.h;
+			}
+		}
+		if (c->rect.w <= SDLPUI_DEFAULT_CTRL_BORDER * 2) {
+			*button_size = 1;
+		} else {
+			*button_size = c->rect.w;
+		}
+		if (c->rect.h <= *button_size * 2) {
+			*between_button_size = 0;
+		} else {
+			*between_button_size = c->rect.h - (*button_size * 2);
+		}
+	}
+}
+
+
+/**
+ * Helper for scroll bars:  report the given value to the application
+ */
+static void sb_report_value(struct sdlpui_control *c, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, enum sdlpui_action_hint hint,
+		unsigned int v)
+{
+	struct sdlpui_scroll_bar *sbp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+
+	SDL_assert(v <= sbp->range);
+	sbp->curr = v;
+	sbp->old = v;
+	if (sbp->callback) {
+		int vi = (v > sbp->range / 2) ?
+			sbp->max - (int)(sbp->range - v) : sbp->min + (int)v;
+
+		(*sbp->callback)(c, d, w, hint, vi);
+	}
+}
+
+
+/**
+ * Determine which component of the scroll bar contains the given point.
+ *
+ * \param c points to the scroll bar control.
+ * \param curr is the current value of the scroll bar.
+ * \param x is the x coordinate, relative to the dialog containing the scroll
+ * bar, of the point.
+ * \param y is the y coordinate, relative to the dialog containing the scroll
+ * bar, of the point.
+ * \return 0 if the point is not in a usable part of the scroll bar.  Return 1
+ * if the point is in the button on the left/top of the scroll bar.  Return 2
+ * if the point is between the button on the left/top and the slider.
+ * Return 3 if the point is in the slider.  Return 4 if the point is between
+ * the slider and the button on the right/bottom.  Return 5 if the point is
+ * in the button on the right/bottom.
+ */
+static int get_sb_component_from_position(const struct sdlpui_control *c,
+		unsigned int curr, Sint32 x, Sint32 y)
+{
+	struct sdlpui_scroll_bar *sbp;
+	Sint32 testc;
+	int button_size, between_button_size, comp_ind;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+	SDL_assert(sbp->slsz <= sbp->range && curr <= sbp->range - sbp->slsz);
+
+	sb_compute_layout(&button_size, &between_button_size, &testc, c, x, y);
+
+	if (testc < 0) {
+		comp_ind = 0;
+	} else if (testc < button_size) {
+		if (sbp->reversed) {
+			comp_ind = (curr < sbp->range - sbp->slsz) ? 1 : 0;
+		} else {
+			comp_ind = (curr) ? 1 : 0;
+		}
+	} else if (testc < button_size + between_button_size) {
+		unsigned int rc = sb_convert_coordinate(
+			(unsigned int)(testc - button_size),
+			(unsigned int)(between_button_size - 1),
+			sbp->range, sbp->reversed);
+
+		if (rc < curr) {
+			comp_ind = (sbp->reversed) ? 4 : 2;
+		} else if (rc <= curr + sbp->slsz) {
+			comp_ind = (curr || curr + sbp->slsz < sbp->range)
+				? 3 : 0;
+		} else {
+			comp_ind = (curr + sbp->slsz < sbp->range)
+				? ((sbp->reversed) ? 2 : 4) : 0;
+		}
+	} else if (testc < button_size * 2 + between_button_size) {
+		if (sbp->reversed) {
+			comp_ind = (curr) ? 5 : 0;
+		} else {
+			comp_ind = (curr < sbp->range - sbp->slsz) ? 5 : 0;
+		}
+	} else {
+		comp_ind = 0;
+	}
+	return comp_ind;
+}
+
+/**
+ * Symbolic constants for the types of actions an event can trigger on a
+ * scroll bar
+ */
+enum sb_action {
+	SB_ACTION_NONE,
+	SB_ACTION_DEC,
+	SB_ACTION_INC,
+	SB_ACTION_DEC_PAGE,
+	SB_ACTION_INC_PAGE,
+	SB_ACTION_TO_END,
+	SB_ACTION_TO_START,
+};
+
+
+static SDL_bool handle_sb_key(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const struct SDL_KeyboardEvent *e)
+{
+	struct sdlpui_scroll_bar *sbp;
+	enum sb_action action = SB_ACTION_NONE;
+	SDL_Keymod mods;
+	unsigned int result;
+
+	/*
+	 * If the event is a key release or the control is disabled, let the
+	 * containing dialog handle it.
+	 */
+	if (e->state != SDL_PRESSED || sdlpui_is_disabled(c)) {
+		return SDL_FALSE;
+	}
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+
+	SDL_assert(sbp->slsz <= sbp->range
+		&& sbp->curr <= sbp->range - sbp->slsz);
+
+	sdlpui_begin_focus_transaction();
+
+	switch (e->keysym.sym) {
+	case SDLK_END:
+		action = SB_ACTION_TO_END;
+		break;
+
+	case SDLK_HOME:
+		action = SB_ACTION_TO_START;
+		break;
+
+	case SDLK_PAGEDOWN:
+		action = (sbp->reversed)
+			? SB_ACTION_DEC_PAGE : SB_ACTION_INC_PAGE;
+		break;
+
+	case SDLK_PAGEUP:
+		action = (sbp->reversed)
+			? SB_ACTION_INC_PAGE : SB_ACTION_DEC_PAGE;
+		break;
+
+	case SDLK_RETURN:
+		/* Only increments or decrements if not in the slider. */
+		{
+			int has_key = sdlpui_control_has_focus(c,
+				SDLPUI_ACTION_HINT_KEY);
+
+			if (has_key > 3) {
+				action = (sbp->reversed) ?
+					SB_ACTION_DEC : SB_ACTION_INC;
+			} else if (has_key == 1 || has_key == 2) {
+				action = (sbp->reversed) ?
+					SB_ACTION_INC : SB_ACTION_DEC;
+			}
+		}
+		break;
+
+	/*
+	 * Interpretation of these depends on the orientation of the scroll
+	 * bar.  Also allow the in-game motion commands from either keyset.
+	 */
+	case SDLK_DOWN:
+	case SDLK_2:
+	case SDLK_KP_2:
+	case SDLK_j:
+		if (!sbp->hor) {
+			action = (sbp->reversed) ?
+				SB_ACTION_DEC : SB_ACTION_INC;
+		}
+		break;
+
+	case SDLK_LEFT:
+	case SDLK_4:
+	case SDLK_KP_4:
+	case SDLK_h:
+		if (sbp->hor) {
+			action = (sbp->reversed) ?
+				SB_ACTION_INC : SB_ACTION_DEC;
+		}
+		break;
+
+	case SDLK_RIGHT:
+	case SDLK_6:
+	case SDLK_KP_6:
+	case SDLK_l:
+		if (sbp->hor) {
+			action = (sbp->reversed) ?
+				SB_ACTION_DEC : SB_ACTION_INC;
+		}
+		break;
+
+	case SDLK_UP:
+	case SDLK_8:
+	case SDLK_KP_8:
+	case SDLK_k:
+		if (!sbp->hor) {
+			action = (sbp->reversed) ?
+				SB_ACTION_INC : SB_ACTION_DEC;
+		}
+		break;
+
+	default:
+		/* All others will be handled by the containing dialog. */
+		sdlpui_end_focus_transaction();
+		return SDL_FALSE;
+	}
+
+	/*
+	 * All of the responses can change the scroll bar's value.  That can
+	 * change which component has mouse focus.  If mouse focus is fixed,
+	 * ignore the event.
+	 */
+	if (sdlpui_is_focus_locked(SDLPUI_ACTION_HINT_MOUSE)) {
+		sdlpui_end_focus_transaction();
+		return SDL_TRUE;
+	}
+
+	mods = sdlpui_get_interesting_keymods();
+	result = sbp->old;
+	switch (action) {
+	case SB_ACTION_DEC:
+	case SB_ACTION_INC:
+	case SB_ACTION_DEC_PAGE:
+	case SB_ACTION_INC_PAGE:
+		{
+			unsigned int change = (action == SB_ACTION_DEC
+				|| action == SB_ACTION_INC)
+				? 1 : ((sbp->slsz > 0) ? sbp->slsz : 1);
+			int negate = (action == SB_ACTION_DEC
+				|| action == SB_ACTION_DEC_PAGE);
+
+			/*
+			 * Increase the amount of change if Shift or Control
+			 * are pressed.
+			 */
+			if (mods & KMOD_SHIFT) {
+				if (change <= UINT_MAX >> 1) {
+					change <<= 1;
+				} else {
+					change = UINT_MAX;
+				}
+			}
+			if (mods & KMOD_CTRL) {
+				if (change <= UINT_MAX >> 2) {
+					change <<= 2;
+				} else {
+					change = UINT_MAX;
+				}
+			}
+
+			if (negate) {
+				if (sbp->curr < change) {
+					result = 0;
+				} else {
+					result = sbp->curr - change;
+				}
+			} else {
+				if (change > (sbp->range - sbp->slsz)
+						- sbp->curr) {
+					result = sbp->range - sbp->slsz;
+				} else {
+					result = sbp->curr + change;
+				}
+			}
+		}
+		break;
+
+	case SB_ACTION_TO_START:
+		if (mods == KMOD_NONE) {
+			result = 0;
+		}
+		break;
+
+	case SB_ACTION_TO_END:
+		if (mods == KMOD_NONE) {
+			result = sbp->range - sbp->slsz;
+		}
+		break;
+
+	default:
+		/* There is nothing to do. */
+		SDL_assert(action == SB_ACTION_NONE);
+		break;
+	}
+
+	if (sbp->old != result) {
+		sdlpui_end_focus_transaction();
+		sdlpui_dialog_mark_for_redraw(d, w);
+		SDLPUI_EVENT_TRACER((*c->ftb->get_type_name)(c), c,
+			(c->ftb->get_caption) ? (*c->ftb->get_caption)(c)
+			: "(none)", "position changed by keyboard event");
+		sb_report_value(c, d, w, SDLPUI_ACTION_HINT_KEY, result);
+	} else {
+		sdlpui_trigger_momentary_feedback(SDLPUI_ACTION_HINT_KEY,
+			SDL_FALSE);
+		sdlpui_end_focus_transaction();
+		sdlpui_dialog_mark_for_redraw(d, w);
+	}
+
+	return SDL_TRUE;
+}
+
+
+static Uint32 handle_sb_drag_timeout(Uint32 interval, void *param)
+{
+	struct sdlpui_control *c = param;
+	struct sdlpui_scroll_bar *sbp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+
+	SDL_assert(sbp->slsz <= sbp->range
+		&& sbp->curr <= sbp->range - sbp->slsz);
+
+	if (sbp->disabled) {
+		/*
+		 * The scroll bar has been disabled;  report the current
+		 * position if it is different than the last reported position.
+		 * Cancel the timer and locking of mouse focus.
+		 */
+		sdlpui_begin_focus_transaction();
+		sdlpui_unlock_focus(SDLPUI_ACTION_HINT_MOUSE);
+		sdlpui_end_focus_transaction();
+		sbp->drag_timer = 0;
+		if (sbp->old != sbp->curr) {
+			sb_report_value(c, sbp->parentd, sbp->parentw,
+				SDLPUI_ACTION_HINT_MOUSE, sbp->curr);
+		}
+		sdlpui_dialog_mark_for_redraw(sbp->parentd, sbp->parentw);
+		SDLPUI_EVENT_TRACER((*c->ftb->get_type_name)(c), c,
+			(c->ftb->get_caption) ? (*c->ftb->get_caption)(c)
+			: "(none)", "drag ended because control is disabled");
+		return 0;
+	}
+
+	/*
+	 * If the current position is different than the last reported position
+	 * and there has been a sufficiently long pause while dragging, report
+	 * the current position.
+	 */
+	if (sbp->old != sbp->curr) {
+		Uint32 stamp_curr = SDL_GetTicks();
+
+		if (SDL_TICKS_PASSED(stamp_curr, sbp->stamp_motion + 300)) {
+			sb_report_value(c, sbp->parentd, sbp->parentw,
+				SDLPUI_ACTION_HINT_MOUSE, sbp->curr);
+		}
+	}
+
+	return interval;
+}
+
+static SDL_bool handle_sb_mouseclick(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const struct SDL_MouseButtonEvent *e)
+{
+	struct sdlpui_scroll_bar *sbp;
+
+	if (sdlpui_is_disabled(c)) {
+		return SDL_FALSE;
+	}
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+
+	SDL_assert(sbp->slsz <= sbp->range
+		&& sbp->curr <= sbp->range - sbp->slsz);
+
+	if (e->button == SDL_BUTTON_LEFT) {
+		unsigned int result = sbp->old;
+		int redraw = 0, has_mouse;
+
+		sdlpui_begin_focus_transaction();
+		has_mouse = sdlpui_control_has_focus(c,
+			SDLPUI_ACTION_HINT_MOUSE);
+		if (has_mouse == 3) {
+			if (e->state == SDL_PRESSED) {
+				if (!sbp->drag_timer) {
+					/* Start dragging the slider. */
+					sbp->parentd = d;
+					sbp->parentw = w;
+					sbp->stamp_motion = SDL_GetTicks();
+					sbp->drag_timer = SDL_AddTimer(200,
+						handle_sb_drag_timeout, c);
+					if (sbp->drag_timer) {
+						sdlpui_lock_focus(SDLPUI_ACTION_HINT_MOUSE);
+						redraw = 1;
+					} else {
+						SDL_LogError(
+							SDL_LOG_CATEGORY_APPLICATION,
+							"scroll bar timer "
+							"initialization "
+							"failed: %s",
+							SDL_GetError());
+					}
+				}
+			} else {
+				/* Stop dragging the slider. */
+				if (sbp->drag_timer) {
+					sdlpui_unlock_focus(SDLPUI_ACTION_HINT_MOUSE);
+					if (!SDL_RemoveTimer(sbp->drag_timer)) {
+						SDL_assert(0);
+					}
+					sbp->drag_timer = 0;
+					redraw = 1;
+					SDLPUI_EVENT_TRACER(
+						(*c->ftb->get_type_name)(c), c,
+						(c->ftb->get_caption)
+						? (*c->ftb->get_caption)(c)
+						: "(none)",
+						"drag ended with mouse release");
+				}
+				result = sbp->curr;
+			}
+		} else {
+			unsigned int change = 0;
+			int negate = 0;
+
+			if (e->state == SDL_PRESSED) {
+				const Uint8 *keys;
+				int nk;
+
+				/*
+				 * Clicking on the button at either end moves
+				 * by one.  Clicking between the slider and
+				 * the button moves by a page.
+				 */
+				if (has_mouse == 1 || has_mouse == 5) {
+					change = 1;
+				} else {
+					change = (sbp->slsz) ? sbp->slsz : 1;
+				}
+				negate = (has_mouse == 1 || has_mouse == 2) ?
+					!sbp->reversed : sbp->reversed;
+				keys = SDL_GetKeyboardState(&nk);
+				if ((SDL_SCANCODE_LSHIFT >= 0
+						&& SDL_SCANCODE_LSHIFT < nk
+						&& keys[SDL_SCANCODE_LSHIFT])
+						|| (SDL_SCANCODE_RSHIFT >= 0
+						&& SDL_SCANCODE_RSHIFT < nk
+						&& keys[SDL_SCANCODE_RSHIFT])) {
+					if (change <= UINT_MAX >> 1) {
+						change <<= 1;
+					} else {
+						change = UINT_MAX;
+					}
+				}
+				if ((SDL_SCANCODE_LCTRL >= 0
+						&& SDL_SCANCODE_LCTRL < nk
+						&& keys[SDL_SCANCODE_LCTRL])
+						|| (SDL_SCANCODE_RCTRL >= 0
+						&& SDL_SCANCODE_RCTRL < nk
+						&& keys[SDL_SCANCODE_RCTRL])) {
+					if (change <= UINT_MAX >> 2) {
+						change <<= 2;
+					} else {
+						change = UINT_MAX;
+					}
+				}
+			}
+
+			if (change) {
+				if (negate) {
+					if (sbp->curr < change) {
+						result = 0;
+					} else {
+						result = sbp->curr - change;
+					}
+				} else {
+					if (change > (sbp->range - sbp->slsz)
+							- sbp->curr) {
+						result = sbp->range - sbp->slsz;
+					} else {
+						result = sbp->curr + change;
+					}
+				}
+			}
+		}
+
+		if (sbp->old != result) {
+			/*
+			 * The value changed.  See if the component with focus
+			 * needs to change.
+			 */
+			int new_mouse = get_sb_component_from_position(c,
+				result, e->x - d->rect.x, e->y - d->rect.y);
+
+			if (has_mouse != new_mouse) {
+				sdlpui_change_focus((new_mouse) ? c : NULL,
+					new_mouse - 1, d, w,
+					SDLPUI_ACTION_HINT_MOUSE, SDL_FALSE,
+					SDL_TRUE);
+			}
+			sdlpui_end_focus_transaction();
+			sdlpui_dialog_mark_for_redraw(d, w);
+			SDLPUI_EVENT_TRACER(
+				(*c->ftb->get_type_name)(c), c,
+				(c->ftb->get_caption)
+				? (*c->ftb->get_caption)(c) : "(none)",
+				(has_mouse == 3)
+				? "position changed after drag"
+				: "position changed by mouse press");
+			sb_report_value(c, d, w, SDLPUI_ACTION_HINT_MOUSE,
+				result);
+		} else {
+			if (has_mouse != 3) {
+				sdlpui_trigger_momentary_feedback(
+					SDLPUI_ACTION_HINT_MOUSE, SDL_FALSE);
+				SDLPUI_EVENT_TRACER(
+					(*c->ftb->get_type_name)(c), c,
+					(c->ftb->get_caption)
+					? (*c->ftb->get_caption)(c) : "(none)",
+					"position unchanged by mouse press");
+			}
+			sdlpui_end_focus_transaction();
+			if (redraw) {
+				sdlpui_dialog_mark_for_redraw(d, w);
+			}
+		}
+	}
+
+	/* Swallow the event, even if nothing was done. */
+	return SDL_TRUE;
+}
+
+
+static SDL_bool handle_sb_mousemove(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const struct SDL_MouseMotionEvent *e)
+{
+	struct sdlpui_scroll_bar *sbp;
+	int has_mouse;
+
+	if (sdlpui_is_disabled(c)) {
+		return SDL_FALSE;
+	}
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+
+	sdlpui_begin_focus_transaction();
+	has_mouse = sdlpui_control_has_focus(c, SDLPUI_ACTION_HINT_MOUSE);
+
+	/*
+	 * Ignore and swallow moution events while mouse focus is locked unless
+	 * dragging the scroll bar's slider.
+	 */
+	if (sdlpui_is_focus_locked(SDLPUI_ACTION_HINT_MOUSE)) {
+		if (has_mouse == 3) {
+			SDL_assert(sbp->slsz <= sbp->range
+				&& sbp->curr <= sbp->range - sbp->slsz);
+			Sint32 testc;
+			int button_size, between_button_size;
+			unsigned int new_curr;
+
+			sb_compute_layout(&button_size, &between_button_size,
+				&testc, c, e->x - d->rect.x, e->y - d->rect.y);
+			if (testc < button_size) {
+				new_curr = (sbp->reversed) ?
+					sbp->range - sbp->slsz : 0;
+			} else if (testc < button_size + between_button_size) {
+				new_curr = sb_convert_coordinate(
+					(unsigned int)(testc - button_size),
+					(unsigned int)(between_button_size - 1),
+					sbp->range, sbp->reversed);
+				if (new_curr > sbp->range - sbp->slsz) {
+					new_curr = sbp->range - sbp->slsz;
+				}
+			} else {
+				new_curr = (sbp->reversed) ?
+					0 : sbp->range - sbp->slsz;
+			}
+			if (sbp->curr != new_curr) {
+				sbp->curr = new_curr;
+				sdlpui_dialog_mark_for_redraw(d, w);
+			}
+		}
+		sdlpui_end_focus_transaction();
+		return SDL_TRUE;
+	}
+
+	if (sdlpui_is_in_control(c, d, e->x, e->y)) {
+		int new_mouse = get_sb_component_from_position(c, sbp->curr,
+			e->x - d->rect.x, e->y - d->rect.y);
+
+		if (has_mouse != new_mouse) {
+			sdlpui_change_focus((new_mouse) ? c : NULL,
+				new_mouse - 1, d, w, SDLPUI_ACTION_HINT_MOUSE,
+				SDL_FALSE, SDL_TRUE);
+			sdlpui_dialog_mark_for_redraw(d, w);
+		}
+		sdlpui_end_focus_transaction();
+		return SDL_TRUE;
+	}
+
+	/*
+	 * Otherwise, let the dialog handle the motion to see if it enters
+	 * another control.
+	 */
+	sdlpui_end_focus_transaction();
+	return SDL_FALSE;
+}
+
+
+static SDL_bool handle_sb_mousewheel(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const struct SDL_MouseWheelEvent *e)
+{
+	struct sdlpui_scroll_bar *sbp;
+	Sint32 change;
+	unsigned int result;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+	SDL_assert(sbp->slsz <= sbp->range
+		&& sbp->curr <= sbp->range - sbp->slsz);
+	if (sbp->disabled) {
+		return SDL_FALSE;
+	}
+
+	/*
+	 * Changing the scroll bar's value can change which component has
+	 * mouse focus, so swallow the event if mouse focus is locked.
+	 */
+	sdlpui_begin_focus_transaction();
+	if (sdlpui_is_focus_locked(SDLPUI_ACTION_HINT_MOUSE)) {
+		sdlpui_end_focus_transaction();
+		return SDL_TRUE;
+	}
+
+	change = e->y;
+#if SDL_VERSION_ATLEAST(2, 0, 4)
+	if (e->direction == SDL_MOUSEWHEEL_FLIPPED) {
+		change *= -1;
+	}
+#endif
+	/* Also flip if the scroll bar's minimum and maximum are reversed. */
+	if (sbp->reversed) {
+		change *= -1;
+	}
+
+	if (change >= 0) {
+		if ((unsigned int)change > (sbp->range - sbp->slsz)
+				- sbp->curr) {
+			result = sbp->range - sbp->slsz;
+
+		} else {
+			result = sbp->curr + change;
+		}
+	} else {
+		Uint32 uchange = (Uint32)(-(change + 1)) + 1;
+
+		if (sbp->curr < uchange) {
+			result = 0;
+		} else {
+			result = sbp->curr - uchange;
+		}
+	}
+
+	if (sbp->old != result) {
+		int x, y, old_comp_ind, new_comp_ind;
+
+		/*
+		 * Determine if the change in value affects which component
+		 * has focus.
+		 */
+		(void)SDL_GetMouseState(&x, &y);
+		new_comp_ind = get_sb_component_from_position(c, result,
+			x - d->rect.x, y - d->rect.y);
+		old_comp_ind = sdlpui_control_has_focus(c,
+			SDLPUI_ACTION_HINT_MOUSE);
+		if (old_comp_ind != new_comp_ind) {
+			sdlpui_change_focus((new_comp_ind) ? c : NULL,
+				new_comp_ind - 1, d, w,
+				SDLPUI_ACTION_HINT_MOUSE, SDL_FALSE, SDL_TRUE);
+		}
+		sdlpui_end_focus_transaction();
+
+		sdlpui_dialog_mark_for_redraw(d, w);
+		SDLPUI_EVENT_TRACER((*c->ftb->get_type_name)(c), c,
+			(c->ftb->get_caption)
+			? (*c->ftb->get_caption)(c) : "none",
+			"position changed by mouse wheel");
+		sb_report_value(c, d, w, SDLPUI_ACTION_HINT_MOUSE, result);
+	} else {
+		sdlpui_end_focus_transaction();
+		SDLPUI_EVENT_TRACER((*c->ftb->get_type_name)(c), c,
+			(c->ftb->get_caption)
+			? (*c->ftb->get_caption)(c) : "none",
+			"position left as is by mouse wheel");
+	}
+	return SDL_TRUE;
+}
+
+
+static const char *get_sb_type_name(const struct sdlpui_control *c)
+{
+	return "scroll bar";
+}
+
+
+static int get_sb_values(const struct sdlpui_control *c,
+		const struct sdlpui_dialog *d, const struct sdlpui_window *w,
+		va_list vp)
+{
+	struct sdlpui_scroll_bar *sbp;
+	struct sdlpui_values vals;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+	SDL_assert(sbp->min <= sbp->max && sbp->curr <= sbp->range);
+
+	SDL_zero(vals);
+	vals.maximum.val = sbp->max;
+	vals.maximum.set = 1;
+	vals.minimum.val = sbp->min;
+	vals.minimum.set = 1;
+	vals.slider_size.val = sbp->slsz;
+	vals.slider_size.set = 1;
+	vals.value.val = (sbp->curr > sbp->range / 2) ?
+		sbp->max - (int)(sbp->range - sbp->curr)
+		: sbp->min + (int)sbp->curr;
+	vals.value.set = 1;
+	return sdlpui_help_get_values(&vals, vp);
+}
+
+
+static SDL_bool set_sb_values(struct sdlpui_control *c, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, SDL_bool notify,
+		enum sdlpui_action_hint hint, va_list vp)
+{
+	struct sdlpui_scroll_bar *sbp;
+	struct sdlpui_values vals;
+	int old_value;
+	unsigned int range, new_uvalue;
+	int limits_changed, slider_changed, value_changed;
+	int old_comp_ind = 0, new_comp_ind = 0;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+	SDL_assert(sbp->min <= sbp->max && sbp->curr <= sbp->range);
+
+	SDL_zero(vals);
+	vals.maximum.set = -1;
+	vals.maximum.val = sbp->max;
+	vals.minimum.set = -1;
+	vals.minimum.val = sbp->min;
+	vals.slider_size.set = -1;
+	vals.slider_size.val = sbp->slsz;
+	old_value = (sbp->curr > sbp->range / 2)
+		? sbp->max - (int)(sbp->range - sbp->curr)
+		: sbp->min + (int)sbp->curr;
+	vals.value.set = -1;
+	vals.value.val = old_value;
+	if (sdlpui_help_set_values(&vals, vp)) {
+		return SDL_TRUE;
+	}
+
+	/* Check that modifications are correct. */
+	limits_changed = 0;
+	slider_changed = 0;
+	value_changed = 0;
+	if (vals.minimum.val > vals.maximum.val) {
+		return SDL_TRUE;
+	}
+	if (vals.value.set > 0) {
+		if (vals.value.val < vals.minimum.val) {
+			return SDL_TRUE;
+		}
+	} else {
+		/* Coerce to minimum. */
+		if (vals.value.val < vals.minimum.val) {
+			vals.value.val = vals.minimum.val;
+			value_changed = 1;
+		}
+	}
+	if (vals.minimum.val >= 0) {
+		range = (unsigned int)(vals.maximum.val - vals.minimum.val);
+		new_uvalue = (unsigned int)(vals.value.val - vals.minimum.val);
+	} else {
+		if (vals.maximum.val <= 0) {
+			range = 1 + (unsigned int)(vals.maximum.val
+				- (vals.minimum.val + 1));
+		} else {
+			range = 1 + (unsigned int)(-(vals.minimum.val + 1))
+				+ (unsigned int)vals.maximum.val;
+		}
+		if (vals.value.val <= 0) {
+			new_uvalue = 1 + (unsigned int)(vals.value.val
+				- (vals.minimum.val + 1));
+		} else {
+			new_uvalue = 1 + (unsigned int)(-(vals.minimum.val + 1))
+				+ (unsigned int)vals.value.val;
+		}
+	}
+	if (vals.slider_size.set > 0) {
+		if (vals.slider_size.val > range) {
+			return 1;
+		}
+		slider_changed = (vals.slider_size.val != sbp->slsz);
+	}
+	if (vals.minimum.set > 0 || vals.maximum.set > 0) {
+		limits_changed = (vals.maximum.val != sbp->max
+			|| vals.minimum.val != sbp->min);
+	}
+	if (vals.value.set > 0) {
+		if (new_uvalue > range - vals.slider_size.val) {
+			return 1;
+		}
+		value_changed = (vals.value.val != old_value);
+	} else {
+		/* Coerce to maximum. */
+		if (new_uvalue > range - vals.slider_size.val) {
+			new_uvalue = range - vals.slider_size.val;
+			vals.value.val = (new_uvalue > range / 2)
+				? vals.maximum.val - (int)(range - new_uvalue)
+				: vals.minimum.val + (int)new_uvalue;
+			value_changed = (vals.value.val != old_value);
+		}
+	}
+
+	if (limits_changed || slider_changed || value_changed) {
+		/*
+		 * Those changes can affect which component has mouse focus.
+		 * Reject if mouse focus is locked.
+		 */
+		sdlpui_begin_focus_transaction();
+		old_comp_ind = sdlpui_control_has_focus(c,
+			SDLPUI_ACTION_HINT_MOUSE);
+		if (sdlpui_dialog_has_focus(d, SDLPUI_ACTION_HINT_MOUSE)) {
+			int x, y;
+
+			(void)SDL_GetMouseState(&x, &y);
+			if (sdlpui_is_in_control(c, d, x, y)) {
+				new_comp_ind = get_sb_component_from_position(c,
+					sbp->curr, x - d->rect.x,
+					y - d->rect.y);
+			}
+		}
+		if ((old_comp_ind || new_comp_ind) && sdlpui_is_focus_locked(
+				SDLPUI_ACTION_HINT_MOUSE)) {
+			sdlpui_end_focus_transaction();
+			return SDL_TRUE;
+		}
+	}
+
+	/* Apply changes. */
+	if (limits_changed) {
+		sbp->min = vals.minimum.val;
+		sbp->max = vals.maximum.val;
+		sbp->range = range;
+	}
+	if (slider_changed) {
+		sbp->slsz = vals.slider_size.val;
+	}
+	if (value_changed || limits_changed) {
+		if (value_changed && notify) {
+			sb_report_value(c, d, w, hint, new_uvalue);
+		} else {
+			sbp->curr = new_uvalue;
+		}
+	}
+	if (limits_changed || slider_changed || value_changed) {
+		/*
+		 * Determine if the change in value affects which component
+		 * has focus.
+		 */
+		if (old_comp_ind != new_comp_ind) {
+			sdlpui_change_focus((new_comp_ind) ? c : NULL,
+				new_comp_ind - 1, d, w,
+				SDLPUI_ACTION_HINT_MOUSE, SDL_FALSE, SDL_TRUE);
+		}
+		sdlpui_end_focus_transaction();
+
+		sdlpui_dialog_mark_for_redraw(d, w);
+	}
+
+	return SDL_FALSE;
+}
+
+
+static void render_sb(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_Renderer *r)
+{
+	const SDL_Color *fg = sdlpui_get_color(w, SDLPUI_COLOR_DIALOG_FG);
+	const SDL_Color *color_1 = fg;
+	const SDL_Color *color_2 = fg;
+	const SDL_Color *color_3 = fg;
+	const SDL_Color *color_4 = fg;
+	const SDL_Color *color_5 = fg;
+	struct sdlpui_scroll_bar *sbp;
+	struct sdlpui_control_feedback cf;
+	SDL_Rect dst_r;
+	int button_size, between_button_size;
+	unsigned int sls, sle;
+	SDL_bool color_1_fg = SDL_TRUE, color_2_fg = SDL_TRUE,
+		color_3_fg = SDL_TRUE, color_4_fg = SDL_TRUE,
+		color_5_fg = SDL_TRUE;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+	SDLPUI_RENDER_TRACER((*c->ftb->get_type_name)(c), c,
+		c->ftb->get_caption ? (*c->ftb->get_caption)(c) : "(none)",
+		c->rect, c->rect, d->texture);
+
+	sb_compute_layout(&button_size, &between_button_size, NULL, c, 0, 0);
+	SDL_assert(sbp->slsz <= sbp->range
+		&& sbp->curr <= sbp->range - sbp->slsz);
+	if (between_button_size < 1) {
+		sls = 0;
+		sle = 0;
+	} else {
+		sls = sb_convert_coordinate(sbp->curr, sbp->range,
+			between_button_size - 1, sbp->reversed);
+		sle = sb_convert_coordinate(sbp->curr + sbp->slsz, sbp->range,
+			between_button_size - 1, sbp->reversed);
+	}
+
+	dst_r = c->rect;
+	if (!d->texture) {
+		/*
+		 * Drawing directly to the window's buffer, use its coordinates.
+		 */
+		dst_r.x += d->rect.x;
+		dst_r.y += d->rect.y;
+	}
+
+	sdlpui_begin_focus_transaction();
+	if (sdlpui_query_feedback(c, &cf)) {
+		if (cf.mouse_focus) {
+			const SDL_Color *mouse_color;
+			SDL_bool mouse_color_fg;
+
+			if (sbp->drag_timer) {
+				mouse_color = sdlpui_get_color(w,
+					SDLPUI_COLOR_ACTION_DRAG);
+				mouse_color_fg = SDL_FALSE;
+			} else if (cf.mf_mouse == SDLPUI_FEEDBACK_UNAVAIL
+					|| (cf.mf_mouse == SDLPUI_FEEDBACK_NONE
+					&& cf.cf_mouse
+					== SDLPUI_FEEDBACK_UNAVAIL)) {
+				mouse_color = sdlpui_get_color(w,
+					SDLPUI_COLOR_ACTION_UNAVAIL);
+				mouse_color_fg = SDL_FALSE;
+			} else if (cf.mf_mouse == SDLPUI_FEEDBACK_ACTION
+					|| (cf.mf_mouse == SDLPUI_FEEDBACK_NONE
+					&& cf.cf_mouse
+					== SDLPUI_FEEDBACK_ACTION)) {
+				mouse_color = sdlpui_get_color(w,
+					SDLPUI_COLOR_ACTION_FEEDBACK);
+				mouse_color_fg = SDL_FALSE;
+			} else {
+				mouse_color = fg;
+				mouse_color_fg = SDL_TRUE;
+			}
+			switch (cf.mouse_focus) {
+			case 1:
+				color_1 = mouse_color;
+				color_1_fg = mouse_color_fg;
+				break;
+			case 2:
+				color_2 = mouse_color;
+				color_2_fg = mouse_color_fg;
+				break;
+			case 3:
+				color_3 = mouse_color;
+				color_3_fg = mouse_color_fg;
+				break;
+			case 4:
+				color_4 = mouse_color;
+				color_4_fg = mouse_color_fg;
+				break;
+			case 5:
+				color_5 = mouse_color;
+				color_5_fg = mouse_color_fg;
+				break;
+			default:
+				SDL_assert(0);
+				break;
+			}
+		}
+		if (cf.key_focus && cf.key_focus != cf.mouse_focus) {
+			const SDL_Color *key_color;
+			SDL_bool key_color_fg;
+
+			if (cf.mf_key == SDLPUI_FEEDBACK_UNAVAIL
+					|| (cf.mf_key == SDLPUI_FEEDBACK_NONE
+					&& cf.cf_key
+					== SDLPUI_FEEDBACK_UNAVAIL)) {
+				key_color = sdlpui_get_color(w,
+					SDLPUI_COLOR_ACTION_UNAVAIL);
+			} else if (cf.mf_key == SDLPUI_FEEDBACK_ACTION
+					|| (cf.mf_key == SDLPUI_FEEDBACK_NONE
+					&& cf.cf_key
+					== SDLPUI_FEEDBACK_ACTION)) {
+				key_color = sdlpui_get_color(w,
+					SDLPUI_COLOR_ACTION_FEEDBACK);
+			} else {
+				key_color = fg;
+				key_color_fg = SDL_TRUE;
+			}
+			switch (cf.key_focus) {
+			case 1:
+				color_1 = key_color;
+				color_1_fg = key_color_fg;
+				break;
+			case 2:
+				color_2 = key_color;
+				color_2_fg = key_color_fg;
+				break;
+			case 3:
+				color_3 = key_color;
+				color_3_fg = key_color_fg;
+				break;
+			case 4:
+				color_4 = key_color;
+				color_4_fg = key_color_fg;
+				break;
+			case 5:
+				color_5 = key_color;
+				color_5_fg = key_color_fg;
+				break;
+			default:
+				SDL_assert(0);
+				break;
+			}
+		}
+	}
+	sdlpui_end_focus_transaction();
+
+	if (c->rect.h > SDLPUI_DEFAULT_CTRL_BORDER * 2
+			&& c->rect.w > SDLPUI_DEFAULT_CTRL_BORDER * 2) {
+		const SDL_Color *cs = sdlpui_get_color(w,
+			SDLPUI_COLOR_COUNTERSINK);
+		SDL_Rect part_r;
+		SDL_Point points[3];
+
+		/* Draw border. */
+		SDL_SetRenderDrawColor(r, cs->r, cs->g, cs->b, cs->a);
+		SDL_RenderDrawRect(r, &dst_r);
+		dst_r.x += 1;
+		dst_r.y += 1;
+		dst_r.w -= 2;
+		dst_r.h -= 2;
+		SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b, fg->a);
+
+		/* Draw button at left/top. */
+		part_r.x = dst_r.x;
+		part_r.y = dst_r.y;
+		if (sbp->hor) {
+			part_r.w = button_size - 2;
+			part_r.h = dst_r.h;
+		} else {
+			part_r.w = dst_r.w;
+			part_r.h = button_size - 2;
+		}
+		/* Draw focus/feedback indicator. */
+		if (cf.mouse_focus == 1 || cf.key_focus == 1) {
+			if (!color_1_fg) {
+				SDL_SetRenderDrawColor(r, color_1->r,
+					color_1->g, color_1->b, color_1->a);
+			}
+			SDL_RenderDrawRect(r, &part_r);
+			if (!color_1_fg) {
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+		}
+		++part_r.x;
+		++part_r.y;
+		part_r.w -= 2;
+		part_r.h -= 2;
+		/* Draw border. */
+		SDL_RenderDrawRect(r, &part_r);
+		/* Draw a chevron to indicate direction. */
+		if (part_r.w > 5 && part_r.h > 5) {
+			if (sbp->hor) {
+				points[0].x = part_r.x + part_r.w - 2;
+				points[0].y = part_r.y + 1;
+				points[1].x = part_r.x + 1;
+				points[1].y = part_r.y + part_r.h / 2;
+				points[2].x = points[0].x;
+				points[2].y = part_r.y + part_r.h - 2;
+				SDL_RenderDrawLines(r, points, 3);
+				++points[0].y;
+				++points[1].x;
+				--points[2].y;
+				SDL_RenderDrawLines(r, points, 3);
+			} else {
+				points[0].x = part_r.x + 1;
+				points[0].y = part_r.y + part_r.h - 2;
+				points[1].x = part_r.x + part_r.w / 2;
+				points[1].y = part_r.y + 1;
+				points[2].x = part_r.x + part_r.w - 2;
+				points[2].y = points[0].y;
+				SDL_RenderDrawLines(r, points, 3);
+				++points[0].x;
+				++points[1].y;
+				--points[2].x;
+				SDL_RenderDrawLines(r, points, 3);
+			}
+		}
+
+		/* Draw button at right/bottom. */
+		if (sbp->hor) {
+			part_r.w = button_size - 2;
+			part_r.h = dst_r.h;
+			part_r.x = dst_r.x + dst_r.w - part_r.w;
+			part_r.y = dst_r.y;
+		} else {
+			part_r.w = dst_r.w;
+			part_r.h = button_size - 2;
+			part_r.x = dst_r.x;
+			part_r.y = dst_r.y + dst_r.h - part_r.h;
+		}
+		/* Draw focus/feedback indicator. */
+		if (cf.mouse_focus == 5 || cf.key_focus == 5) {
+			if (!color_5_fg) {
+				SDL_SetRenderDrawColor(r, color_1->r,
+					color_1->g, color_1->b, color_1->a);
+			}
+			SDL_RenderDrawRect(r, &part_r);
+			if (!color_5_fg) {
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+		}
+		++part_r.x;
+		++part_r.y;
+		part_r.w -= 2;
+		part_r.h -= 2;
+		/* Draw border. */
+		SDL_RenderDrawRect(r, &part_r);
+		/* Draw a chevron to indicate direction. */
+		if (part_r.w > 5 && part_r.h > 5) {
+			if (sbp->hor) {
+				points[0].x = part_r.x + 1;
+				points[0].y = part_r.y + 1;
+				points[1].x = part_r.x + part_r.w - 2;
+				points[1].y = part_r.y + part_r.h / 2;
+				points[2].x = points[0].x;
+				points[2].y = part_r.y + part_r.h - 2;
+				SDL_RenderDrawLines(r, points, 3);
+				++points[0].y;
+				--points[1].x;
+				--points[2].y;
+				SDL_RenderDrawLines(r, points, 3);
+			} else {
+				points[0].x = part_r.x + 1;
+				points[0].y = part_r.y + 1;
+				points[1].x = part_r.x + part_r.w / 2;
+				points[1].y = part_r.y + part_r.h - 2;
+				points[2].x = part_r.x + part_r.w - 2;
+				points[2].y = points[0].y;
+				SDL_RenderDrawLines(r, points, 3);
+				++points[0].x;
+				--points[1].y;
+				--points[2].x;
+				SDL_RenderDrawLines(r, points, 3);
+			}
+		}
+
+		/* Draw trough and slider. */
+		if (between_button_size > 0) {
+			if (sbp->hor) {
+				part_r.x = dst_r.x + button_size;
+				part_r.y = dst_r.y;
+				part_r.w = between_button_size;
+				part_r.h = dst_r.h;
+				/* Draw focus/feedback indicator. */
+				if (sls > 0 && (cf.mouse_focus == 2
+						|| cf.key_focus == 2)) {
+					if (!color_2_fg) {
+						SDL_SetRenderDrawColor(r,
+							color_2->r, color_2->g,
+							color_2->b, color_2->a);
+					}
+					if (sls == 1) {
+						SDL_RenderDrawPoint(r,
+							part_r.x, part_r.y);
+						SDL_RenderDrawPoint(r,
+							part_r.x, part_r.y
+							+ part_r.h - 1);
+					} else {
+						SDL_RenderDrawLine(r,
+							part_r.x, part_r.y,
+							part_r.x + sls - 1,
+							part_r.y);
+						SDL_RenderDrawLine(r,
+							part_r.x,
+							part_r.y + part_r.h - 1,
+							part_r.x + sls - 1,
+							part_r.y
+							+ part_r.h - 1);
+					}
+					if (!color_2_fg) {
+						SDL_SetRenderDrawColor(r, fg->r,
+							fg->g, fg->b, fg->a);
+					}
+				}
+				if (cf.mouse_focus == 3 || cf.key_focus == 3) {
+					if (!color_3_fg) {
+						SDL_SetRenderDrawColor(r,
+							color_3->r, color_3->g,
+							color_3->b, color_3->a);
+					}
+					if (sls == sle) {
+						SDL_RenderDrawPoint(r,
+							part_r.x + sls,
+							part_r.y);
+						SDL_RenderDrawPoint(r,
+							part_r.x + sls,
+							part_r.y
+							+ part_r.h - 1);
+					} else {
+						SDL_RenderDrawLine(r,
+							part_r.x + sls,
+							part_r.y,
+							part_r.x + sle,
+							part_r.y);
+						SDL_RenderDrawLine(r,
+							part_r.x + sls,
+							part_r.y + part_r.h - 1,
+							part_r.x + sle,
+							part_r.y
+							+ part_r.h - 1);
+					}
+					if (!color_3_fg) {
+						SDL_SetRenderDrawColor(r, fg->r,
+							fg->g, fg->b, fg->a);
+					}
+				}
+				if (sle < (unsigned int)(part_r.w - 1)
+						&& (cf.mouse_focus == 4
+						|| cf.key_focus == 4)) {
+					if (!color_4_fg) {
+						SDL_SetRenderDrawColor(r,
+							color_4->r, color_4->g,
+							color_4->b, color_4->a);
+					}
+					if (sle == (unsigned int)(part_r.w
+							- 2)) {
+						SDL_RenderDrawPoint(r,
+							part_r.x + sle + 1,
+							part_r.y);
+						SDL_RenderDrawPoint(r,
+							part_r.x + sle + 1,
+							part_r.y
+							+ part_r.h - 1);
+					} else {
+						SDL_RenderDrawLine(r,
+							part_r.x + sle + 1,
+							part_r.y,
+							part_r.x + part_r.w - 1,
+							part_r.y);
+						SDL_RenderDrawLine(r,
+							part_r.x + sle + 1,
+							part_r.y + part_r.h - 1,
+							part_r.x + part_r.w - 1,
+							part_r.y
+							+ part_r.h - 1);
+					}
+					if (!color_4_fg) {
+						SDL_SetRenderDrawColor(r, fg->r,
+							fg->g, fg->b, fg->a);
+					}
+				}
+				++part_r.y;
+				part_r.h -= 2;
+				/* Draw edges. */
+				SDL_RenderDrawLine(r, part_r.x, part_r.y,
+					part_r.x + part_r.w - 1, part_r.y);
+				SDL_RenderDrawLine(r,
+					part_r.x,
+					part_r.y + part_r.h - 1,
+					part_r.x + part_r.w - 1,
+					part_r.y + part_r.h - 1);
+				++part_r.y;
+				part_r.h -= 2;
+				/* Slider */
+				part_r.x += sls;
+				part_r.w = sle - sls + 1;
+				SDL_RenderFillRect(r, &part_r);
+			} else {
+				part_r.x = dst_r.x;
+				part_r.y = dst_r.y + button_size;
+				part_r.w = dst_r.w;
+				part_r.h = between_button_size;
+				/* Draw focus/feedback indicator. */
+				if (sls > 0 && (cf.mouse_focus == 2
+						|| cf.key_focus == 2)) {
+					if (!color_2_fg) {
+						SDL_SetRenderDrawColor(r,
+							color_2->r, color_2->g,
+							color_2->b, color_2->a);
+					}
+					if (sls == 1) {
+						SDL_RenderDrawPoint(r,
+							part_r.x, part_r.y);
+						SDL_RenderDrawPoint(r,
+							part_r.x + part_r.w - 1,
+							part_r.y);
+					} else {
+						SDL_RenderDrawLine(r,
+							part_r.x,
+							part_r.y,
+							part_r.x,
+							part_r.y + sls - 1);
+						SDL_RenderDrawLine(r,
+							part_r.x + part_r.w - 1,
+							part_r.y,
+							part_r.x + part_r.w - 1,
+							part_r.y + sls - 1);
+					}
+					if (!color_2_fg) {
+						SDL_SetRenderDrawColor(r, fg->r,
+							fg->g, fg->b, fg->a);
+					}
+				}
+				if (cf.mouse_focus == 3 || cf.key_focus == 3) {
+					if (!color_3_fg) {
+						SDL_SetRenderDrawColor(r,
+							color_3->r, color_3->g,
+							color_3->b, color_3->a);
+					}
+					if (sls == sle) {
+						SDL_RenderDrawPoint(r,
+							part_r.x,
+							part_r.y + sls);
+						SDL_RenderDrawPoint(r,
+							part_r.x + part_r.w - 1,
+							part_r.y + sls);
+					} else {
+						SDL_RenderDrawLine(r,
+							part_r.x,
+							part_r.y + sls,
+							part_r.x,
+							part_r.y + sle);
+						SDL_RenderDrawLine(r,
+							part_r.x + part_r.w - 1,
+							part_r.y + sls,
+							part_r.x + part_r.w - 1,
+							part_r.y + sle);
+					}
+					if (!color_3_fg) {
+						SDL_SetRenderDrawColor(r, fg->r,
+							fg->g, fg->b, fg->a);
+					}
+				}
+				if (sle < (unsigned int)(part_r.h - 1)
+						&& (cf.mouse_focus == 4
+						|| cf.key_focus == 4)) {
+					if (!color_4_fg) {
+						SDL_SetRenderDrawColor(r,
+							color_4->r, color_4->g,
+							color_4->b, color_4->a);
+					}
+					if (sle == (unsigned int)(part_r.h
+							- 2)) {
+						SDL_RenderDrawPoint(r,
+							part_r.x,
+							part_r.y + sle + 1);
+						SDL_RenderDrawPoint(r,
+							part_r.x + part_r.w - 1,
+							part_r.y + sle + 1);
+					} else {
+						SDL_RenderDrawLine(r,
+							part_r.x,
+							part_r.y + sle + 1,
+							part_r.x,
+							part_r.y
+							+ part_r.h - 1);
+						SDL_RenderDrawLine(r,
+							part_r.x + part_r.w - 1,
+							part_r.y + sle + 1,
+							part_r.x + part_r.w - 1,
+							part_r.y
+							+ part_r.h - 1);
+					}
+					if (!color_4_fg) {
+						SDL_SetRenderDrawColor(r, fg->r,
+							fg->g, fg->b, fg->a);
+					}
+				}
+				++part_r.x;
+				part_r.w -= 2;
+				/* Draw edges. */
+				SDL_RenderDrawLine(r, part_r.x, part_r.y,
+					part_r.x, part_r.y + part_r.h - 1);
+				SDL_RenderDrawLine(r, part_r.x + part_r.w - 1,
+					part_r.y, part_r.x + part_r.w - 1,
+					part_r.y + part_r.h - 1);
+				++part_r.x;
+				part_r.w -= 2;
+				/* Slider */
+				part_r.y += sls;
+				part_r.h = sle - sls + 1;
+				SDL_RenderFillRect(r, &part_r);
+			}
+		}
+	} else {
+		SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b, fg->a);
+
+		if (sbp->hor) {
+			dst_r.y += dst_r.h / 2;
+			/* Draw buttons at either end. */
+			if (!color_1_fg) {
+				SDL_SetRenderDrawColor(r, color_1->r,
+					color_1->g, color_1->b, color_1->a);
+			}
+			SDL_RenderDrawPoint(r, dst_r.x, dst_r.y);
+			if (!color_1_fg) {
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+
+			if (!color_5_fg) {
+				SDL_SetRenderDrawColor(r, color_5->r,
+					color_5->g, color_5->b, color_5->a);
+			}
+			SDL_RenderDrawPoint(r, dst_r.x + dst_r.w - 1, dst_r.y);
+			if (!color_5_fg) {
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+
+			/* Draw feedback for trough before slider. */
+			if (!color_2_fg && sls > 0) {
+				SDL_SetRenderDrawColor(r, color_2->r,
+					color_2->g, color_2->b, color_2->a);
+				if (sls == 1) {
+					SDL_RenderDrawPoint(r, dst_r.x + 1,
+						dst_r.y);
+				} else {
+					SDL_RenderDrawLine(r,
+						dst_r.x + 1, dst_r.y,
+						dst_r.x + sls, dst_r.y);
+				}
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+
+			/* Draw slider. */
+			if (!color_3_fg) {
+				SDL_SetRenderDrawColor(r, color_3->r,
+					color_3->g, color_3->b, color_3->a);
+			}
+			if (sls == sle) {
+				SDL_RenderDrawPoint(r, dst_r.x + 1 + sls,
+					dst_r.y);
+			} else {
+				SDL_RenderDrawLine(r, dst_r.x + 1 + sls,
+					dst_r.y, dst_r.x + 1 + sle, dst_r.y);
+			}
+			if (!color_3_fg) {
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+
+			/* Draw feedback for trough after slider. */
+			if (!color_4_fg && sle < (unsigned int)(dst_r.w - 2)) {
+				SDL_SetRenderDrawColor(r, color_4->r,
+					color_4->g, color_4->b, color_4->a);
+				if (sle == (unsigned int)(dst_r.w - 3)) {
+					SDL_RenderDrawPoint(r,
+						dst_r.x + 1 + sle, dst_r.y);
+				} else {
+					SDL_RenderDrawLine(r,
+						dst_r.x + 1 + sle, dst_r.y,
+						dst_r.x + dst_r.w - 2, dst_r.y);
+				}
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+		} else {
+			dst_r.x += dst_r.w / 2;
+			/* Draw buttons at either end. */
+			if (!color_1_fg) {
+				SDL_SetRenderDrawColor(r, color_1->r,
+					color_1->g, color_1->b, color_1->a);
+			}
+			SDL_RenderDrawPoint(r, dst_r.x, dst_r.y);
+			if (!color_1_fg) {
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+
+			if (!color_5_fg) {
+				SDL_SetRenderDrawColor(r, color_5->r,
+					color_5->g, color_5->b, color_5->a);
+			}
+			SDL_RenderDrawPoint(r, dst_r.x, dst_r.y + dst_r.h - 1);
+			if (!color_5_fg) {
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+
+			/* Draw feedback for trough before slider. */
+			if (!color_2_fg && sls > 0) {
+				SDL_SetRenderDrawColor(r, color_2->r,
+					color_2->g, color_2->b, color_2->a);
+				if (sls == 1) {
+					SDL_RenderDrawPoint(r, dst_r.x,
+						dst_r.y + 1);
+				} else {
+					SDL_RenderDrawLine(r,
+						dst_r.x, dst_r.y + 1,
+						dst_r.x, dst_r.y + sls);
+				}
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+
+			/* Draw slider. */
+			if (!color_3_fg) {
+				SDL_SetRenderDrawColor(r, color_3->r,
+					color_3->g, color_3->b, color_3->a);
+			}
+			if (sls == sle) {
+				SDL_RenderDrawPoint(r, dst_r.x,
+					dst_r.y + 1 + sls);
+			} else {
+				SDL_RenderDrawLine(r,
+					dst_r.x, dst_r.y + 1 + sls,
+					dst_r.x, dst_r.y + 1 + sle);
+			}
+			if (!color_3_fg) {
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+
+			/* Draw feedback for trough after slider. */
+			if (!color_4_fg && sle < (unsigned int)(dst_r.h - 2)) {
+				SDL_SetRenderDrawColor(r, color_4->r,
+					color_4->g, color_4->b, color_4->a);
+				if (sle == (unsigned int)(dst_r.w - 3)) {
+					SDL_RenderDrawPoint(r,
+						dst_r.x, dst_r.y + 1 + sle);
+				} else {
+					SDL_RenderDrawLine(r,
+						dst_r.x, dst_r.y + 1 + sle,
+						dst_r.x, dst_r.y + dst_r.h - 2);
+				}
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+		}
+	}
+
+	if (sbp->disabled) {
+		struct sdlpui_stipple *stipple = sdlpui_get_stipple(w);
+
+		dst_r = c->rect;
+		if (!d->texture) {
+			dst_r.x += d->rect.x;
+			dst_r.y += d->rect.y;
+		}
+		if (c->rect.h > SDLPUI_DEFAULT_CTRL_BORDER * 2
+				&& c->rect.w > SDLPUI_DEFAULT_CTRL_BORDER * 2) {
+			dst_r.x += 2;
+			dst_r.y += 2;
+			dst_r.w -= 4;
+			dst_r.h -= 4;
+		}
+		sdlpui_stipple_rect(r, stipple, &dst_r);
+	}
+}
+
+
+static int get_sb_interactable_component(struct sdlpui_control *c,
+		SDL_bool first)
+{
+	struct sdlpui_scroll_bar *sbp;
+	SDL_bool high_avail, low_avail;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+
+	SDL_assert(sbp->slsz <= sbp->range
+		&& sbp->curr <= sbp->range - sbp->slsz);
+	if (sbp->disabled || sbp->slsz == sbp->range) {
+		return 0;
+	}
+	/*
+	 * The buttons at either end (1 and 5 one-based component indices)
+	 * are the potential interactable parts.  In the non-reversed
+	 * configuration, the button at the low end is useful if the slider is
+	 * not at the minimum, and the button at the high end is useful if
+	 * there is room between the slider and the maximum.
+	 */
+	low_avail = (sbp->curr != 0);
+	high_avail = (sbp->curr < sbp->range - sbp->slsz);
+	if (sbp->reversed) {
+		SDL_bool tmp_avail;
+
+		tmp_avail = low_avail;
+		low_avail = high_avail;
+		high_avail = tmp_avail;
+	}
+	if (first) {
+		return (low_avail) ? 1 : ((high_avail) ? 5 : 0);
+	}
+	return (high_avail) ? 5 : ((low_avail) ? 1 : 0);
+}
+
+
+static int step_within_sb(struct sdlpui_control *c, SDL_bool forward)
+{
+	/*
+	 * As in get_sb_interactable_component(), prefer to interact with
+	 * buttons at either end when using the keyboard.  The mouse may
+	 * leave focus at something in between so also have to handle those
+	 * cases.
+	 */
+	struct sdlpui_scroll_bar *sbp;
+	int has_key, result = 0;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+
+	SDL_assert(sbp->slsz <= sbp->range
+		&& sbp->curr <= sbp->range - sbp->slsz);
+
+	sdlpui_begin_focus_transaction();
+	has_key = sdlpui_control_has_focus(c, SDLPUI_ACTION_HINT_KEY);
+	sdlpui_end_focus_transaction();
+
+	if (forward) {
+		switch (has_key) {
+		case 1:
+		case 2:
+		case 3:
+		case 4:
+			if (sbp->reversed) {
+				if (sbp->curr) {
+					result = 5;
+				}
+			} else {
+				if (sbp->curr < sbp->range - sbp->slsz) {
+					result = 5;
+				}
+			}
+			break;
+
+		case 5:
+			/* There is no where to go. */
+			break;
+
+		default:
+			SDL_assert(0);
+			break;
+		}
+	} else {
+		switch (has_key) {
+		case 1:
+			/* There is no where to go. */
+			break;
+
+		case 2:
+		case 3:
+		case 4:
+		case 5:
+			if (sbp->reversed) {
+				if (sbp->curr < sbp->range - sbp->slsz) {
+					result = 1;
+				}
+			} else {
+				if (sbp->curr) {
+					result = 1;
+				}
+			}
+			break;
+
+		default:
+			SDL_assert(0);
+			break;
+		}
+	}
+
+	return result;
+}
+
+
+static int get_sb_interactable_component_at(struct sdlpui_control *c, Sint32 x,
+		Sint32 y)
+{
+	struct sdlpui_scroll_bar *sbp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+
+	SDL_assert(sbp->slsz <= sbp->range
+		&& sbp->curr <= sbp->range - sbp->slsz);
+	if (sbp->disabled || sbp->slsz == sbp->range) {
+		return 0;
+	}
+	if (sbp->hor) {
+		if (y < c->rect.y || y >= c->rect.y + c->rect.h) {
+			return 0;
+		}
+	} else {
+		if (x < c->rect.x || x >= c->rect.x + c->rect.w) {
+			return 0;
+		}
+	}
+	return get_sb_component_from_position(c, sbp->curr, x, y);
+}
+
+
+static void query_sb_natural_size(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		int *width, int *height)
+{
+	const int max_range_on_screen = 256;
+	const int min_range_on_screen = 30;
+	struct sdlpui_scroll_bar *sbp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+
+	/* Make room for the buttons at either end. */
+	*width = 10;
+	*height = 10;
+	/*
+	 * Try to represent the range as accurately as possible while not
+	 * getting too large.
+	 */
+	if (sbp->max >= INT_MIN + max_range_on_screen
+			&& sbp->min <= sbp->max - max_range_on_screen) {
+		*height += max_range_on_screen;
+	} else {
+		*height += (sbp->max - sbp->min) + 1;
+		if (*height < min_range_on_screen) {
+			*height *= min_range_on_screen / *height;
+		}
+	}
+	*width += SDLPUI_DEFAULT_CTRL_BORDER * 2;
+	*height += SDLPUI_DEFAULT_CTRL_BORDER * 2;
+	if (sbp->hor) {
+		int tmp = *width;
+
+		*width = *height;
+		*height = tmp;
+	}
+}
+
+
+static SDL_bool is_sb_disabled(const struct sdlpui_control *c)
+{
+	const struct sdlpui_scroll_bar *sbp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+	return sbp->disabled;
+}
+
+
+static SDL_bool set_sb_disabled(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_bool disabled)
+{
+	struct sdlpui_scroll_bar *sbp;
+	SDL_bool old_value;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+	old_value = sbp->disabled;
+	if (!old_value != !disabled) {
+		sbp->disabled = (disabled) ? SDL_TRUE : SDL_FALSE;
+		sdlpui_dialog_mark_for_redraw(d, w);
+	}
+	return old_value;
+}
+
+
+static int get_sb_tag(const struct sdlpui_control *c)
+{
+	const struct sdlpui_scroll_bar *sbp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+	return sbp->tag;
+}
+
+
+static int set_sb_tag(struct sdlpui_control *c, int new_tag)
+{
+	struct sdlpui_scroll_bar *sbp;
+	int old_tag;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+	old_tag = sbp->tag;
+	sbp->tag = new_tag;
+	return old_tag;
+}
+
+
+static void cleanup_sb(struct sdlpui_control *c)
+{
+	struct sdlpui_scroll_bar *sbp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLL_BAR && c->priv);
+	sbp = c->priv;
+	c->ftb = NULL;
+	c->priv = NULL;
+	c->type_code = 0;
+	if (sbp->drag_timer) {
+		(void)SDL_RemoveTimer(sbp->drag_timer);
+	}
+	SDL_free(sbp);
+}
+
+
+/**
+ * Return the number of visible elements in a scrolled list.
+ *
+ * \param c is the control of interest.  It must be a scrolled list.
+ * \param round controls how the result is rounded.  If zero, rounds to
+ * the nearest unless the number of fully visible elements is zero, then it
+ * rounds up.  If one, rounds down.  If two, rounds to the nearest integer.
+ * If three, rounds up.
+ */
+static int get_sl_nvis(const struct sdlpui_control *c, int round)
+{
+	struct sdlpui_scrolled_list *slp;
+	int d, n;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+
+	SDL_assert(slp->sdim > 0);
+	d = ((slp->hor) ? c->rect.w : c->rect.h)
+		- 2 * (SDLPUI_DEFAULT_CTRL_BORDER + 2);
+	n = d / slp->sdim;
+	if (round != 1) {
+		int r = d - n * slp->sdim;
+
+		if (r) {
+			switch (round) {
+			case 0:
+				if (!n || r > slp->sdim / 2) {
+					++n;
+				}
+				break;
+			case 2:
+				if (r > slp->sdim / 2) {
+					++n;
+				}
+				break;
+			case 3:
+				++n;
+				break;
+			default:
+				/* Do nothing. */
+				break;
+			}
+		}
+	}
+	return n;
+}
+
+
+/**
+ * Symbolic constants for the types of actions an event can trigger on a
+ * scrolled list
+ */
+enum sl_action {
+	SL_ACTION_NONE,
+	SL_ACTION_SELECT,
+	SL_ACTION_DEC,
+	SL_ACTION_INC,
+	SL_ACTION_DEC_PAGE,
+	SL_ACTION_INC_PAGE,
+	SL_ACTION_TO_END,
+	SL_ACTION_TO_START,
+};
+
+
+static SDL_bool handle_sl_key(struct sdlpui_control *c, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, const SDL_KeyboardEvent *e)
+{
+	struct sdlpui_scrolled_list *slp;
+	enum sl_action action = SL_ACTION_NONE;
+	SDL_Keymod mods;
+	int has_key, result, select;
+
+	if (e->state != SDL_PRESSED || sdlpui_is_disabled(c)) {
+		return SDL_FALSE;
+	}
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+
+	SDL_assert(slp->count > 0 && slp->sdim > 0);
+	switch (e->keysym.sym) {
+	case SDLK_END:
+		action = SL_ACTION_TO_END;
+		break;
+
+	case SDLK_HOME:
+		action = SL_ACTION_TO_START;
+		break;
+
+	case SDLK_PAGEDOWN:
+		action = SL_ACTION_INC_PAGE;
+		break;
+
+	case SDLK_PAGEUP:
+		action = SL_ACTION_DEC_PAGE;
+		break;
+
+	case SDLK_RETURN:
+		action = SL_ACTION_SELECT;
+		break;
+
+	/*
+	 * Interpretation of these depends on the orientation of the list.
+	 * Also allow the in-game motion commands from either keyset.
+	 */
+	case SDLK_DOWN:
+	case SDLK_2:
+	case SDLK_KP_2:
+	case SDLK_j:
+		if (!slp->hor) {
+			action = SL_ACTION_INC;
+		}
+		break;
+
+	case SDLK_LEFT:
+	case SDLK_4:
+	case SDLK_KP_4:
+	case SDLK_h:
+		if (slp->hor) {
+			action = SL_ACTION_DEC;
+		}
+		break;
+
+	case SDLK_RIGHT:
+	case SDLK_6:
+	case SDLK_KP_6:
+	case SDLK_l:
+		if (slp->hor) {
+			action = SL_ACTION_INC;
+		}
+		break;
+
+	case SDLK_UP:
+	case SDLK_8:
+	case SDLK_KP_8:
+	case SDLK_k:
+		if (!slp->hor) {
+			action = SL_ACTION_DEC;
+		}
+		break;
+
+	default:
+		/* All others will be handled by the containing dialog. */
+		return SDL_FALSE;
+	}
+
+	sdlpui_begin_focus_transaction();
+	has_key = sdlpui_control_has_focus(c, SDLPUI_ACTION_HINT_KEY);
+	mods = sdlpui_get_interesting_keymods();
+	result = has_key;
+	select = slp->selection;
+	switch (action) {
+	case SL_ACTION_DEC:
+	case SL_ACTION_INC:
+	case SL_ACTION_DEC_PAGE:
+	case SL_ACTION_INC_PAGE:
+		{
+			int negate = (action == SL_ACTION_DEC
+				|| action == SL_ACTION_DEC_PAGE);
+			unsigned int change;
+
+			if (action == SL_ACTION_DEC
+					|| action == SL_ACTION_INC) {
+				change = 1;
+			} else {
+				/*
+				 * Move by maximum(1, number of fully visible
+				 * elements - 1) when moving by a page.
+				 */
+				change = get_sl_nvis(c, 1);
+				if (change > 1) {
+					--change;
+				} else if (!change) {
+					change = 1;
+				}
+			}
+
+			/*
+			 * Increase the amount of change if Shift or Control
+			 * are pressed.
+			 */
+			if (mods & KMOD_SHIFT) {
+				if (change <= UINT_MAX >> 1) {
+					change <<= 1;
+				} else {
+					change = UINT_MAX;
+				}
+			}
+			if (mods & KMOD_CTRL) {
+				if (change <= UINT_MAX >> 2) {
+					change <<= 2;
+				} else {
+					change = UINT_MAX;
+				}
+			}
+
+			if (negate) {
+				if ((unsigned int)result <= change) {
+					result = 1;
+				} else {
+					result -= change;
+				}
+			} else {
+				if (change > (unsigned int)(slp->count
+						- result)) {
+					result = slp->count;
+				} else {
+					result += change;
+				}
+			}
+		}
+		break;
+
+	case SL_ACTION_TO_START:
+		if (mods == KMOD_NONE) {
+			result = 1;
+		}
+		break;
+
+	case SL_ACTION_TO_END:
+		if (mods == KMOD_NONE) {
+			result = slp->count;
+		}
+		break;
+
+	case SL_ACTION_SELECT:
+		if (slp->select_cb && mods == KMOD_NONE) {
+			select = has_key - 1;
+		}
+		break;
+
+	default:
+		/* There is nothing to do. */
+		SDL_assert(action == SL_ACTION_NONE);
+		break;
+	}
+
+	if (slp->selection != select) {
+		sdlpui_end_focus_transaction();
+		slp->selection = select;
+		sdlpui_dialog_mark_for_redraw(d, w);
+		SDLPUI_EVENT_TRACER((*c->ftb->get_type_name)(c), c,
+			(c->ftb->get_caption) ? (*c->ftb->get_caption)(c)
+			: "(none)", "selection changed by keyboard event");
+		(*slp->select_cb)(c, d, w, SDLPUI_ACTION_HINT_MOUSE, select,
+			slp->closure);
+	} else if (has_key != result) {
+		/* Shift view port if the new key focus is not in view. */
+		int nvis = get_sl_nvis(c, 1);
+		int old_ivis = slp->ivis;
+
+		if (result <= slp->ivis) {
+			int change = has_key - result;
+
+			SDL_assert(result > 0);
+			slp->ivis = (slp->ivis > change)
+				? slp->ivis - change : 0;
+		} else {
+			SDL_assert(result <= slp->count);
+			if (result > slp->ivis + nvis) {
+				int change = result - has_key;
+
+				slp->ivis = (slp->ivis < slp->count - nvis
+					- change) ? slp->ivis + change
+					: slp->count - nvis;
+			}
+		}
+		if (old_ivis != slp->ivis) {
+			/*
+			 * When the view port is shifted, change the mouse
+			 * focus as well since a new element is under the
+			 * mouse.
+			 */
+			int has_mouse = sdlpui_control_has_focus(c,
+				SDLPUI_ACTION_HINT_MOUSE);
+
+			if (has_mouse) {
+				SDL_assert(has_mouse >= old_ivis
+					&& has_mouse <= old_ivis + nvis
+					&& has_mouse <= slp->count);
+				has_mouse += slp->ivis - old_ivis;
+				if (has_mouse > slp->ivis + nvis
+						|| has_mouse > slp->count) {
+					has_mouse = 0;
+				}
+				sdlpui_change_focus((has_mouse) ? c : NULL,
+					has_mouse - 1, d, w,
+					SDLPUI_ACTION_HINT_MOUSE, SDL_FALSE,
+					SDL_TRUE);
+			}
+			sdlpui_change_focus(c, result - 1, d, w,
+				SDLPUI_ACTION_HINT_KEY, SDL_FALSE, SDL_TRUE);
+			sdlpui_end_focus_transaction();
+			if (slp->view_cb) {
+				(*slp->view_cb)(c, d, w, SDLPUI_ACTION_HINT_KEY,
+					slp->ivis, slp->closure);
+			}
+		} else {
+			sdlpui_change_focus(c, result - 1, d, w,
+				SDLPUI_ACTION_HINT_KEY, SDL_FALSE, SDL_TRUE);
+			sdlpui_end_focus_transaction();
+		}
+		SDLPUI_EVENT_TRACER((*c->ftb->get_type_name)(c), c,
+			(c->ftb->get_caption) ? (*c->ftb->get_caption)(c)
+			: "(none)", "position changed by keyboard event");
+	} else {
+		sdlpui_trigger_momentary_feedback(SDLPUI_ACTION_HINT_KEY,
+			SDL_FALSE);
+		sdlpui_end_focus_transaction();
+	}
+
+	return SDL_TRUE;
+}
+
+
+static SDL_bool handle_sl_mouseclick(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const SDL_MouseButtonEvent *e)
+{
+	struct sdlpui_scrolled_list *slp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+
+	if (slp->disabled) {
+		return SDL_FALSE;
+	}
+	if (e->button == SDL_BUTTON_LEFT && e->state == SDL_PRESSED
+			&& slp->select_cb) {
+		int has_mouse;
+
+		sdlpui_begin_focus_transaction();
+		has_mouse = sdlpui_control_has_focus(c,
+			SDLPUI_ACTION_HINT_MOUSE);
+		sdlpui_end_focus_transaction();
+		if (has_mouse && slp->selection != has_mouse - 1) {
+			slp->selection = has_mouse - 1;
+			sdlpui_dialog_mark_for_redraw(d, w);
+			SDLPUI_EVENT_TRACER("scroll list", c, "",
+				"selection changed by mouse click");
+			(*slp->select_cb)(c, d, w, SDLPUI_ACTION_HINT_MOUSE,
+				slp->selection, slp->closure);
+		}
+	}
+
+	return SDL_TRUE;
+}
+
+
+static SDL_bool handle_sl_mousemove(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const SDL_MouseMotionEvent *e)
+{
+
+	/*
+	 * Let the containing dialog handle it if the control is disabled or
+	 * the mouse left.
+	 */
+	if (sdlpui_is_disabled(c) || !sdlpui_is_in_control(c, d, e->x, e->y)) {
+		return SDL_FALSE;
+	}
+
+	sdlpui_begin_focus_transaction();
+	/* Swallow event if mouse focus is locked. */
+	if (!sdlpui_is_focus_locked(SDLPUI_ACTION_HINT_MOUSE)) {
+		int old_index = sdlpui_control_has_focus(c,
+			SDLPUI_ACTION_HINT_MOUSE);
+		int nvis = get_sl_nvis(c, 0);
+		struct sdlpui_scrolled_list *slp;
+		int new_index;
+
+		SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST
+			&& c->priv);
+		slp = c->priv;
+		new_index = (slp->hor) ?  e->x - d->rect.x - c->rect.x
+			: e->y - d->rect.y - c->rect.y;
+		new_index = slp->ivis + 1 + (new_index
+			- SDLPUI_DEFAULT_CTRL_BORDER - 1) / slp->sdim;
+		if (new_index > slp->count || new_index > slp->ivis + nvis) {
+			if (old_index) {
+				(void)sdlpui_change_focus(NULL, 0, d, w,
+					SDLPUI_ACTION_HINT_MOUSE, SDL_FALSE,
+					SDL_TRUE);
+			}
+		} else if (old_index != new_index) {
+			(void)sdlpui_change_focus(c, new_index - 1, d, w,
+				SDLPUI_ACTION_HINT_MOUSE, SDL_FALSE, SDL_TRUE);
+		}
+	}
+	sdlpui_end_focus_transaction();
+
+	return SDL_TRUE;
+}
+
+
+static SDL_bool handle_sl_mousewheel(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		const SDL_MouseWheelEvent *e)
+{
+	struct sdlpui_scrolled_list *slp;
+	Sint32 change;
+	int nvis, has_mouse;
+
+	if (sdlpui_is_disabled(c)) {
+		return SDL_FALSE;
+	}
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+
+	change = e->y;
+#if SDL_VERSION_ATLEAST(2, 0, 4)
+	if (e->direction == SDL_MOUSEWHEEL_FLIPPED) {
+		change *= -1;
+	}
+#endif
+
+	if (!change) {
+		return SDL_TRUE;
+	}
+
+	/*
+	 * Keep the mouse pointer in the same place.  If possible, shift
+	 * the view to reflect the change requested by moving the mouse
+	 * wheel.
+	 */
+	nvis = get_sl_nvis(c, 1);
+	sdlpui_begin_focus_transaction();
+	if (sdlpui_is_focus_locked(SDLPUI_ACTION_HINT_MOUSE)) {
+		sdlpui_end_focus_transaction();
+		return SDL_TRUE;
+	}
+	has_mouse = sdlpui_control_has_focus(c, SDLPUI_ACTION_HINT_MOUSE);
+	if (has_mouse <= slp->ivis || has_mouse > slp->count
+			|| has_mouse > slp->ivis + nvis) {
+		sdlpui_end_focus_transaction();
+		return SDL_FALSE;
+	}
+	if (change > 0) {
+		if (slp->ivis < slp->count - nvis) {
+			if (change > slp->count - nvis - slp->ivis) {
+				change = slp->count - nvis - slp->ivis;
+			}
+			slp->ivis += change;
+			(void)sdlpui_change_focus(c, has_mouse + change - 1,
+				d, w, SDLPUI_ACTION_HINT_MOUSE, SDL_FALSE,
+				SDL_TRUE);
+			sdlpui_end_focus_transaction();
+			if (slp->view_cb) {
+				(*slp->view_cb)(c, d, w,
+					SDLPUI_ACTION_HINT_MOUSE, slp->ivis,
+					slp->closure);
+			}
+		} else {
+			sdlpui_end_focus_transaction();
+		}
+	} else {
+		if (slp->ivis > 0) {
+			if (change <= -slp->ivis) {
+				change = -slp->ivis;
+			}
+			slp->ivis += change;
+			(void)sdlpui_change_focus(c, has_mouse + change - 1,
+				d, w, SDLPUI_ACTION_HINT_MOUSE, SDL_FALSE,
+				SDL_TRUE);
+			sdlpui_end_focus_transaction();
+			if (slp->view_cb) {
+				(*slp->view_cb)(c, d, w,
+					SDLPUI_ACTION_HINT_MOUSE, slp->ivis,
+					slp->closure);
+			}
+		} else {
+			sdlpui_end_focus_transaction();
+		}
+	}
+
+	return SDL_TRUE;
+}
+
+
+static const char *get_sl_type_name(const struct sdlpui_control *c)
+{
+	return "scrolled list";
+}
+
+
+static int get_sl_values(const struct sdlpui_control *c,
+		const struct sdlpui_dialog *d, const struct sdlpui_window *w,
+		va_list vp)
+{
+	struct sdlpui_scrolled_list *slp;
+	struct sdlpui_values vals;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+
+	SDL_zero(vals);
+	vals.count.val = slp->count;
+	vals.count.set = 1;
+	vals.selection.val = slp->selection;
+	vals.selection.set = 1;
+	vals.view_count.val = get_sl_nvis(c, 1);
+	vals.view_count.set = 1;
+	vals.view_start.val = slp->ivis;
+	vals.view_start.set = 1;
+	return sdlpui_help_get_values(&vals, vp);
+}
+
+
+static SDL_bool set_sl_values(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_bool notify, enum sdlpui_action_hint hint, va_list vp)
+{
+	struct sdlpui_scrolled_list *slp;
+	struct sdlpui_values vals;
+	int nvis, old_mouse, new_mouse, old_key, new_key;
+	int count_changed, selection_changed, view_start_changed, redraw;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+
+	SDL_zero(vals);
+	vals.count.set = -1;
+	vals.count.val = slp->count;
+	vals.selection.set = -1;
+	vals.selection.val = slp->selection;
+	vals.view_start.set = -1;
+	vals.view_start.val = slp->ivis;
+	if (sdlpui_help_set_values(&vals, vp)) {
+		return SDL_TRUE;
+	}
+
+	/* Check that the modifications are correct. */
+	nvis = get_sl_nvis(c, 1);
+	count_changed = 0;
+	selection_changed = 0;
+	view_start_changed = 0;
+	redraw = 0;
+	if (vals.count.val != slp->count) {
+		if (vals.count.val < 0) {
+			return SDL_TRUE;
+		}
+		count_changed = 1;
+		redraw = 1;
+		/*
+		 * Forget selection if not set in the changes and out of range.
+		 */
+		if (vals.selection.set <= 0
+				&& vals.selection.val >= vals.count.val) {
+			vals.selection.val = -1;
+			selection_changed = 1;
+		}
+		/*
+		 * If the view start is not set in the changes and would leave
+		 * the view going past the end of the list, reset it to the
+		 * start of the list.
+		 */
+		if (vals.view_start.set <= 0 && vals.view_start.val
+				&& vals.view_start.val >= vals.count.val
+				- nvis) {
+			vals.view_start.val = 0;
+			view_start_changed = 1;
+		}
+	}
+	if (vals.selection.set > 0) {
+		if ((vals.selection.val < 0 && vals.selection.val != -1)
+				|| vals.selection.val >= vals.count.val) {
+			return SDL_TRUE;
+		}
+		if (vals.selection.val != slp->selection) {
+			selection_changed = 1;
+			redraw = 1;
+		}
+	}
+	if (vals.view_start.set > 0) {
+		if (vals.view_start.val < 0 || (vals.view_start.val
+				> vals.count.val - nvis
+				&& vals.view_start.val)) {
+			return SDL_TRUE;
+		}
+		if (vals.view_start.val != slp->ivis) {
+			view_start_changed = 1;
+			redraw = 1;
+		}
+	}
+
+	/*
+	 * If the starting point for the view port has changed, try to give
+	 * mouse focus to the element that has the same relative position to
+	 * start of the view port.  If that is not possible drop mouse focus.
+	 * If the view port did not change but the element with mouse focus is
+	 * now out of range, give up mouse focus.
+	 */
+	sdlpui_begin_focus_transaction();
+	old_mouse = sdlpui_control_has_focus(c, SDLPUI_ACTION_HINT_MOUSE);
+	old_key = sdlpui_control_has_focus(c, SDLPUI_ACTION_HINT_KEY);
+	new_mouse = old_mouse;
+	if (old_mouse && view_start_changed) {
+		new_mouse += vals.view_start.val - slp->ivis;
+		if (new_mouse <= vals.view_start.val
+				|| new_mouse > vals.count.val) {
+			new_mouse = 0;
+		}
+	} else if (old_mouse > vals.count.val) {
+		new_mouse = 0;
+	}
+	/* Key focus follows mouse if they were the same. */
+	if (old_key == old_mouse) {
+		new_key = new_mouse;
+	} else {
+		new_key = old_key;
+		/*
+		 * If the element with key focus is no longer in view or in
+		 * range, give key focus to the first element in view, if any.
+		 */
+		if (new_key && (new_key <= vals.view_start.val
+				|| new_key > vals.view_start.val + nvis
+				|| new_key > vals.count.val)) {
+			new_key = (vals.count.val > 0) ?
+				vals.view_start.val + 1 : 0;
+		}
+	}
+
+	/* Apply changes. */
+	if (new_mouse != old_mouse) {
+		if (sdlpui_is_focus_locked(SDLPUI_ACTION_HINT_KEY_OR_MOUSE)) {
+			sdlpui_end_focus_transaction();
+			return SDL_TRUE;
+		}
+		(void)sdlpui_change_focus((new_mouse) ? c : NULL, new_mouse - 1,
+			d, w, SDLPUI_ACTION_HINT_MOUSE, SDL_FALSE, SDL_TRUE);
+		redraw = 0;
+	}
+	if (new_key != old_key && new_key != new_mouse) {
+		if (sdlpui_is_focus_locked(SDLPUI_ACTION_HINT_KEY)) {
+			sdlpui_end_focus_transaction();
+			return SDL_TRUE;
+		}
+		(void)sdlpui_change_focus((new_key) ? c : NULL, new_key - 1,
+			d, w, SDLPUI_ACTION_HINT_KEY, SDL_FALSE, SDL_TRUE);
+		redraw = 0;
+	}
+	sdlpui_end_focus_transaction();
+	if (count_changed) {
+		slp->count = vals.count.val;
+	}
+	if (view_start_changed) {
+		slp->ivis = vals.view_start.val;
+	}
+	if (selection_changed) {
+		slp->selection = vals.selection.val;
+	}
+	if (view_start_changed && notify && slp->view_cb) {
+		(*slp->view_cb)(c, d, w, hint, slp->ivis, slp->closure);
+	}
+	if (selection_changed && notify && slp->select_cb) {
+		(*slp->select_cb)(c, d, w, hint, slp->selection, slp->closure);
+	}
+	if (redraw) {
+		sdlpui_dialog_mark_for_redraw(d, w);
+	}
+
+	return SDL_FALSE;
+}
+
+
+static void render_sl(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_Renderer *r)
+{
+	const SDL_Color *fg = sdlpui_get_color(w, SDLPUI_COLOR_DIALOG_FG);
+	const SDL_Color *countersink_color = sdlpui_get_color(w,
+		SDLPUI_COLOR_COUNTERSINK);
+	struct sdlpui_scrolled_list *slp;
+	struct sdlpui_control_feedback cf;
+	struct SDL_Rect crect, inner;
+	int nvis = get_sl_nvis(c, 0);
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+	SDLPUI_RENDER_TRACER((*c->ftb->get_type_name)(c), c,
+		c->ftb->get_caption ? (*c->ftb->get_caption)(c) : "(none)",
+		c->rect, c->rect, d->texture);
+
+	/* Always draw a border. */
+	SDL_SetRenderDrawColor(r, countersink_color->r, countersink_color->g,
+		countersink_color->b, countersink_color->a);
+	crect = c->rect;
+	if (!d->texture) {
+		/*
+		 * Drawing directly to the window's buffer, use its coordinates.
+		 */
+		crect.x += d->rect.x;
+		crect.y += d->rect.y;
+	}
+	SDL_RenderDrawRect(r, &crect);
+	inner.x = crect.x + SDLPUI_DEFAULT_CTRL_BORDER + 1;
+	inner.y = crect.y + SDLPUI_DEFAULT_CTRL_BORDER + 1;
+	inner.w = crect.w - 2 * (SDLPUI_DEFAULT_CTRL_BORDER + 1);
+	inner.h = crect.h - 2 * (SDLPUI_DEFAULT_CTRL_BORDER + 1);
+	crect.x += 1;
+	crect.y += 1;
+	crect.w -= 2;
+	crect.h -= 2;
+	SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b, fg->a);
+	SDL_RenderDrawRect(r, &crect);
+
+	sdlpui_begin_focus_transaction();
+	if (sdlpui_query_feedback(c, &cf)) {
+		/* Outline elements that have focus. */
+		int nelem = 0, elem[2], ielem;
+		const SDL_Color *focus_colors[2];
+		SDL_bool is_fg[2];
+		SDL_Point points[4];
+
+		sdlpui_end_focus_transaction();
+		if (cf.mouse_focus) {
+			elem[nelem] = cf.mouse_focus;
+			if (cf.mf_mouse == SDLPUI_FEEDBACK_UNAVAIL
+					|| (cf.key_focus == cf.mouse_focus
+					&& cf.mf_key == SDLPUI_FEEDBACK_UNAVAIL)
+					|| (cf.mf_mouse == SDLPUI_FEEDBACK_NONE
+					&& cf.cf_mouse == SDLPUI_FEEDBACK_UNAVAIL)
+					|| (cf.key_focus == cf.mouse_focus
+					&& cf.mf_key == SDLPUI_FEEDBACK_NONE
+					&& cf.cf_key == SDLPUI_FEEDBACK_UNAVAIL)) {
+				focus_colors[nelem] = sdlpui_get_color(w,
+					SDLPUI_COLOR_ACTION_UNAVAIL);
+				is_fg[nelem] = SDL_FALSE;
+			} else if (cf.mf_mouse == SDLPUI_FEEDBACK_ACTION
+					|| (cf.key_focus == cf.mouse_focus
+					&& cf.mf_key == SDLPUI_FEEDBACK_ACTION)
+					|| (cf.mf_mouse == SDLPUI_FEEDBACK_NONE
+					&& cf.cf_mouse == SDLPUI_FEEDBACK_ACTION)
+					|| (cf.key_focus == cf.mouse_focus
+					&& cf.mf_key == SDLPUI_FEEDBACK_NONE
+					&& cf.cf_key == SDLPUI_FEEDBACK_ACTION)) {
+				focus_colors[nelem] = sdlpui_get_color(w,
+					SDLPUI_COLOR_ACTION_FEEDBACK);
+				is_fg[nelem] = SDL_FALSE;
+			} else {
+				focus_colors[nelem] = fg;
+				is_fg[nelem] = SDL_TRUE;
+			}
+			++nelem;
+		}
+		if (cf.key_focus && cf.key_focus != cf.mouse_focus) {
+			elem[nelem] = cf.key_focus;
+			if (cf.mf_key == SDLPUI_FEEDBACK_UNAVAIL
+					|| (cf.mf_key == SDLPUI_FEEDBACK_NONE
+					&& cf.cf_key == SDLPUI_FEEDBACK_UNAVAIL)) {
+				focus_colors[nelem] = sdlpui_get_color(w,
+					SDLPUI_COLOR_ACTION_UNAVAIL);
+				is_fg[nelem] = SDL_FALSE;
+			} else if (cf.mf_key == SDLPUI_FEEDBACK_ACTION
+					|| (cf.mf_key == SDLPUI_FEEDBACK_NONE
+					&& cf.cf_key == SDLPUI_FEEDBACK_ACTION)) {
+				focus_colors[nelem] = sdlpui_get_color(w,
+					SDLPUI_COLOR_ACTION_FEEDBACK);
+				is_fg[nelem] = SDL_FALSE;
+			} else {
+				focus_colors[nelem] = fg;
+				is_fg[nelem] = SDL_TRUE;
+			}
+			++nelem;
+		}
+		for (ielem = 0; ielem < nelem; ++ielem) {
+			SDL_assert(elem[ielem] > slp->ivis
+				&& slp->ivis <= slp->count
+				&& elem[ielem] <= slp->ivis + nvis);
+			if (!is_fg[ielem]) {
+				SDL_SetRenderDrawColor(r,
+					focus_colors[ielem]->r,
+					focus_colors[ielem]->g,
+					focus_colors[ielem]->b,
+					focus_colors[ielem]->a);
+			}
+			if (slp->hor) {
+				int x = inner.x + (elem[ielem] - 1 - slp->ivis)
+					* slp->sdim;
+
+				if (x < inner.x) {
+					if (x + slp->sdim > inner.x + inner.w) {
+						/*
+						 * Clip left and right
+						 * boundaries of outline.
+						 */
+						SDL_RenderDrawLine(r,
+							inner.x,
+							inner.y,
+							inner.x + inner.w - 1,
+							inner.y);
+						SDL_RenderDrawLine(r,
+							inner.x,
+							inner.y + slp->xdim - 1,
+							inner.x + inner.w - 1,
+							inner.y + slp->xdim
+							- 1);
+					} else {
+						/*
+						 * Clip left boundary of
+						 * outline.
+						 */
+						points[0].x = inner.x;
+						points[0].y = inner.y;
+						points[1].x = x + slp->sdim - 1;
+						points[1].y = points[0].y;
+						points[2].x = points[1].x;
+						points[2].y = points[1].y
+							+ slp->xdim - 1;
+						points[3].x = points[0].x;
+						points[3].y = points[2].y;
+						SDL_RenderDrawLines(r,
+							points, 4);
+					}
+				} else if (x + slp->sdim > inner.x + inner.w) {
+					/* Clip right boundary of outline. */
+					points[0].x = inner.x + inner.w - 1;
+					points[0].y = inner.y;
+					points[1].x = x;
+					points[1].y = points[0].y;
+					points[2].x = x;
+					points[2].y = points[1].y
+						+ slp->xdim - 1;
+					points[3].x = points[0].x;
+					points[3].y = points[2].y;
+					SDL_RenderDrawLines(r, points, 4);
+				} else {
+					struct SDL_Rect orect;
+
+					orect.x = x;
+					orect.y = inner.y;
+					orect.w = slp->sdim;
+					orect.h = slp->xdim;
+					SDL_RenderDrawRect(r, &orect);
+				}
+			} else {
+				int y = inner.y + (elem[ielem] - 1 - slp->ivis)
+					* slp->sdim;
+
+				if (y < inner.y) {
+					if (y + slp->sdim > inner.y + inner.h) {
+						/*
+						 * Clip top and bottom
+						 * boundaries of outline.
+						 */
+						SDL_RenderDrawLine(r,
+							inner.x,
+							inner.y,
+							inner.x,
+							inner.y + inner.h - 1);
+						SDL_RenderDrawLine(r,
+							inner.x + slp->xdim,
+							inner.y,
+							inner.x + slp->xdim,
+							inner.y + inner.h - 1);
+					} else {
+						/*
+						 * Clip top boundary of
+						 * outline.
+						 */
+						points[0].x = inner.x;
+						points[0].y = inner.y;
+						points[1].x = points[0].x;
+						points[1].y = y + slp->sdim - 1;
+						points[2].x = points[1].x
+							+ slp->xdim - 1;
+						points[2].y = points[1].y;
+						points[3].x = points[2].x;
+						points[3].y = points[0].y;
+						SDL_RenderDrawLines(r,
+							points, 4);
+					}
+				} else if (y + slp->sdim > inner.y + inner.h) {
+					/* Clip bottom boundary of outline. */
+					points[0].x = inner.x;
+					points[0].y = inner.y + inner.h - 1;
+					points[1].x = points[0].x;
+					points[1].y = y;
+					points[2].x = points[1].x
+						+ slp->xdim - 1;
+					points[2].y = y;
+					points[3].x = points[2].x;
+					points[3].y = points[0].y;
+					SDL_RenderDrawLines(r, points, 4);
+				} else {
+					struct SDL_Rect orect;
+
+					orect.x = inner.x;
+					orect.y = y;
+					orect.w = slp->xdim;
+					orect.h = slp->sdim;
+					SDL_RenderDrawRect(r, &orect);
+				}
+			}
+			if (!is_fg[ielem]) {
+				SDL_SetRenderDrawColor(r, fg->r, fg->g, fg->b,
+					fg->a);
+			}
+		}
+	} else {
+		sdlpui_end_focus_transaction();
+	}
+
+	if (slp->render_cb) {
+		struct SDL_Rect preclip, dst;
+		int have_preclip;
+		int i, xinc, yinc, failed_restore;
+
+		SDL_RenderGetClipRect(r, &preclip);
+		have_preclip = !SDL_RectEmpty(&preclip);
+		if (!have_preclip) {
+			preclip.x = 0;
+			preclip.y = 0;
+			preclip.w = 0;
+			preclip.h = 0;
+		}
+
+		if (slp->hor) {
+			dst.x = inner.x + 1;
+			if (inner.h >= slp->xdim - 2) {
+				dst.y = inner.y + 1
+					+ (inner.h - slp->xdim + 2) / 2;
+			} else {
+				dst.y = inner.y + 1
+					- ((slp->xdim - 2 - inner.h) / 2);
+			}
+			dst.w = slp->sdim - 2;
+			dst.h = slp->xdim - 2;
+			xinc = slp->sdim;
+			yinc = 0;
+		} else {
+			if (inner.w >= slp->xdim - 2) {
+				dst.x = inner.x + 1
+					+ (inner.w - slp->xdim + 2) / 2;
+			} else {
+				dst.x = inner.x + 1
+					- ((slp->xdim - 2 - inner.w) / 2);
+			}
+			dst.y = inner.y + 1;
+			dst.w = slp->xdim - 2;
+			dst.h = slp->sdim - 2;
+			xinc = 0;
+			yinc = slp->sdim;
+		}
+
+		for (i = slp->ivis; i < slp->count
+				&& dst.x < inner.x + inner.w - 1
+				&& dst.y < inner.y + inner.h - 1;
+				++i, dst.x += xinc, dst.y += yinc) {
+			SDL_Rect clip;
+
+			if (dst.x < inner.x + 1) {
+				clip.x = inner.x + 1;
+				clip.w = dst.w - (inner.x + 1 - dst.x);
+			} else {
+				clip.x = dst.x;
+				clip.w = dst.w;
+			}
+			if (clip.x + clip.w > inner.x + inner.w - 1) {
+				clip.w = inner.x + inner.w - 1 - clip.x;
+			}
+			if (clip.w <= 0) {
+				continue;
+			}
+			if (dst.y < inner.y + 1) {
+				clip.y = inner.y + 1;
+				clip.h = dst.h - (inner.y + 1 - dst.y);
+			} else {
+				clip.y = dst.y;
+				clip.h = dst.h;
+			}
+			if (clip.y + clip.h > inner.y + inner.h - 1) {
+				clip.h = inner.y + inner.h - 1 - clip.y;
+			}
+			if (clip.h <= 0) {
+				continue;
+			}
+			if (have_preclip) {
+				SDL_Rect clip_copy = clip;
+
+				if (!SDL_IntersectRect(&preclip, &clip_copy,
+						&clip)) {
+					continue;
+				}
+			}
+			if (SDL_RenderSetClipRect(r, &clip)) {
+				SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+					"SDL_RenderSetClipRect() failed: %s",
+					SDL_GetError());
+				sdlpui_force_quit();
+			}
+			(*slp->render_cb)(c, d, w, r, &dst, i,
+				i == slp->selection, slp->closure);
+		}
+
+		failed_restore = SDL_RenderSetClipRect(r,
+			(have_preclip) ? &preclip : NULL);
+		if (failed_restore) {
+			SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"SDL_RenderSetClipRect() failed: %s",
+				SDL_GetError());
+			sdlpui_force_quit();
+		}
+	}
+
+	if (slp->disabled) {
+		struct sdlpui_stipple *stipple = sdlpui_get_stipple(w);
+
+		sdlpui_stipple_rect(r, stipple, &crect);
+	}
+}
+
+
+static int get_sl_interactable_component(struct sdlpui_control *c,
+		SDL_bool first)
+{
+	struct sdlpui_scrolled_list *slp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+
+	if (slp->disabled || slp->count < 1) {
+		return 0;
+	}
+	SDL_assert(slp->ivis >= 0 && slp->ivis < slp->count);
+	if (!first) {
+		int nvis = get_sl_nvis(c, 0);
+		int ielem = slp->ivis + ((nvis > 0) ? nvis : 1);
+
+		if (ielem > slp->count) {
+			ielem = slp->count;
+		}
+		return ielem;
+	}
+	return slp->ivis + 1;
+}
+
+
+static int step_within_sl(struct sdlpui_control *c, SDL_bool forward)
+{
+	struct sdlpui_scrolled_list *slp;
+	int nvis, has_key;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+
+	nvis = get_sl_nvis(c, 0);
+	sdlpui_begin_focus_transaction();
+	has_key = sdlpui_control_has_focus(c, SDLPUI_ACTION_HINT_KEY);
+	if (forward) {
+		if (has_key && has_key < slp->ivis + nvis
+				&& has_key < slp->count) {
+			++has_key;
+		} else {
+			has_key = 0;
+		}
+	} else {
+		if (has_key > slp->ivis + 1) {
+			--has_key;
+		} else {
+			has_key = 0;
+		}
+	}
+	sdlpui_end_focus_transaction();
+	return has_key;
+}
+
+
+static int get_sl_interactable_component_at(struct sdlpui_control *c, Sint32 x,
+		Sint32 y)
+{
+	struct sdlpui_scrolled_list *slp;
+	int offset, i, nvis;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+
+	offset = SDLPUI_DEFAULT_CTRL_BORDER + 1;
+	if (slp->disabled || x < c->rect.x + offset
+			|| x >= c->rect.x + c->rect.w - offset
+			|| y < c->rect.y + offset
+			|| y >= c->rect.y + c->rect.h - offset) {
+		return 0;
+	}
+	i = (((slp->hor) ? x - c->rect.x : y - c->rect.y) - offset) / slp->sdim
+		+ slp->ivis;
+	nvis = get_sl_nvis(c, 0);
+	if (i >= slp->count || i >= slp->ivis + nvis) {
+		return 0;
+	}
+	return i + 1;
+}
+
+
+static void query_sl_natural_size(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		int *width, int *height)
+{
+	struct sdlpui_scrolled_list *slp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+
+	*height = slp->ldim;
+	*width = slp->xdim;
+	*width += (SDLPUI_DEFAULT_CTRL_BORDER + 1) * 2;
+	*height += (SDLPUI_DEFAULT_CTRL_BORDER + 1) * 2;
+	if (slp->hor) {
+		int tmp = *width;
+
+		*width = *height;
+		*height = tmp;
+	}
+}
+
+
+static SDL_bool is_sl_disabled(const struct sdlpui_control *c)
+{
+	const struct sdlpui_scrolled_list *slp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+	return slp->disabled;
+}
+
+
+static SDL_bool set_sl_disabled(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_bool disabled)
+{
+	struct sdlpui_scrolled_list *slp;
+	SDL_bool old_value;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+	old_value = slp->disabled;
+	if (!old_value != !disabled) {
+		slp->disabled = (disabled) ? SDL_TRUE : SDL_FALSE;
+		sdlpui_dialog_mark_for_redraw(d, w);
+	}
+	return old_value;
+}
+
+
+static int get_sl_tag(const struct sdlpui_control *c)
+{
+	const struct sdlpui_scrolled_list *slp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+	return slp->tag;
+}
+
+
+static int set_sl_tag(struct sdlpui_control *c, int new_tag)
+{
+	struct sdlpui_scrolled_list *slp;
+	int old_tag;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+	old_tag = slp->tag;
+	slp->tag = new_tag;
+	return old_tag;
+}
+
+
+static void cleanup_sl(struct sdlpui_control *c)
+{
+	struct sdlpui_scrolled_list *slp;
+
+	SDL_assert(c->type_code == SDLPUI_CTRL_SCROLLED_LIST && c->priv);
+	slp = c->priv;
+	c->ftb = NULL;
+	c->priv = NULL;
+	c->type_code = 0;
+	SDL_free(slp);
+}
+
+
+/**
  * Determine if a given coordinate, relative to the window, is in a control.
  *
  * \param c is the control of interest.
@@ -2196,19 +5435,43 @@ int sdlpui_set_tag(struct sdlpui_control *c, int new_tag)
  * The variable part of the argument list must have zero or more code-value
  * combinations separated by commas and followed by a comma and a terminating
  * SDLPUI_VC_NULL.  A code-value combination is one of the following:
+ *   - SDLPUI_VC_COUNT, pointer to integer :  Retrieves the count associated
+ *     with the control and stores it at the given location.  Relevant for
+ *     sdlpui_scrolled_list where the retrieved count is the number of elements
+ *     in the list.
  *   - SDLPUI_VC_MAXIMUM, pointer to integer : Retrieves the maximum associated
  *     with the control and stores it at the given location.  Relevant for
- *     sdlpui_menu_button when it represents a range of integers.
+ *     sdlpui_menu_button when it represents a range of integers.  Also
+ *     relevant for sdlpui_scroll_bar.
  *   - SDLPUI_VC_MINIMUM, pointer to integer : Retrieves the minimum associated
  *     with the control and stores it at the given location.  Relevant for
- *     sdlpui_menu_button when it represents a range of integers.
+ *     sdlpui_menu_button when it represents a range of integers.  Also
+ *     relevant for sdlpui_scroll_bar.
+ *   - SDLPUI_VC_SELECTION, pointer to integer :  Retrieves the index of
+ *     the selection in the control (or -1 if there is no selection) and
+ *     stores it at the given location.  Relevant for sdlpui_scroll_list.
+ *   - SDLPUI_VC_SLIDER_SIZE, pointer to unsigned integer : Retrieves the
+ *     number of values under the slider in the control minus one and stores
+ *     it at the given location.  Relevant for sdlpui_scroll_bar.
  *   - SDLPUI_VC_VALUE, pointer to integer : Retrieves the value of the control
  *     and stores it at the given location.  Relevant for sdlpui_menu_button
  *     when it represents a range of integers, a toggle, or an indicator.  For
  *     the range of integers, the retrieved value is the current value in the
  *     range.  For a toggle or indicator, the retrieved value is zero if the
  *     state of the button is off or a non-zero value if the state of the
- *     button is on.
+ *     button is on.  Also relevant for sdlpui_scroll_bar where the retrieved
+ *     value is the starting position for the slider, as a value in
+ *     [scroll bar's minimum, scroll bar's maximum - scroll bar's slider size].
+ *   - SDLPUI_VC_VIEW_COUNT, pointer to integer :  Retrieves the number of
+ *     items that can be fully in the view that the control presents from a
+ *     a larger set and stores that value at the given location.  Relevant for
+ *     sdlpui_scrolled_list (note that the value is read-only for that type of
+ *     control and may not be modified with sdlpui_set_values()).
+ *   - SDLPUI_VC_VIEW_START, pointer to integer :  Retrieves the starting
+ *     point of the view that the control presents from a larger set and stores
+ *     that value at the given location.  Relevant for sdlpui_scrolled_list
+ *     where the retrieved value is the 0-based index of the first element
+ *     currently in view.
  */
 int sdlpui_get_values(const struct sdlpui_control *c,
 		const struct sdlpui_dialog *d, const struct sdlpui_window *w,
@@ -2239,10 +5502,11 @@ int sdlpui_get_values(const struct sdlpui_control *c,
  * change in the value to be invoked.  If notify is SDL_FALSE, the callbacks are
  * not invoked:  it is assumed the caller will handle what the callbacks would
  * do.  The callbacks in question are sdlpui_menu_button's callback if the
- * value of a ranged int or toggle menu button changes.
- * \param hint specifies the type of event triggering the call to
- * sdlpui_set_values.  Its value will only be used if notify is true.  In that
- * case, it will be passed to the callback.
+ * value of a ranged int or toggle menu button changes, sdlpui_scroll_bar's
+ * callback for a change in the slider's position, and a sdlpui_scrolled_list's
+ * callbacks for a change in the selection and for a change to the part of the
+ * list in view.
+ * \param hint specifies the type of event tha triggered the change.
  * \return SDL_FALSE if the changes were applied.  Return SDL_TRUE if the
  * requested changes were invalid or the control does not support one or more
  * of the requested changes.
@@ -2250,32 +5514,85 @@ int sdlpui_get_values(const struct sdlpui_control *c,
  * The variable part of the argument list must have zero or more code-value
  * combinations separated by commas and followed by a comma and a terminating
  * SDLPUI_VC_NULL.  A code-value combination is one of the following:
+ *   - SDLPUI_VC_COUNT, integer :  Changes the count associated with the
+ *     control.  Relevant for sdlpui_scrolled_list.  sdlpui_scrolled_list only
+ *     accepts non-negative values for the count.  If the changes do not also
+ *     affect SDLPUI_VC_SELECTION and the current selection is not in bounds
+ *     with the new count, the current selection will be forgotten.  If the
+ *     changes do not also affect SDLPUI_VC_VIEW_START and the starting point
+ *     for the view is not in bounds with the new count, the view will be
+ *     changed to start at the beginning of the list.
  *   - SDLPUI_VC_MAXIMUM, integer :  Changes the maximum for the control.
  *     Relevant for sdlpui_menu_button if it represents a range of integers.
- *     If the control is a sdlpui_menu_button, the new maximum must be at
- *     least as large as the minimum (either the new minimum if included in the
- *     changes or the current minimum).  Changing the maximum without also
- *     changing the value associated with SDLPUI_VC_VALUE will cause that value
- *     to be coerced to the new range.  For a sdlpui_menu_button, the value
- *     will be coerced to the new maximum if it exceeds the new maximum.
+ *     Also relevant for a sdlpui_scroll_bar.  If the control is a
+ *     sdlpui_menu_button, the new maximum must be at least as large as the
+ *     minimum (the new minimum if included in the changes otherwise the
+ *     current minimum).  If the control is a sdlpui_scroll_bar, the new
+ *     maximum must be at least as large as the minimum (the new minimum if
+ *     included in the changes otherwise the current minimum) plus the slider
+ *     size (the new slider size if included in the changes otherwise the
+ *     the current slider size).  Changing the maximum without also changing
+ *     the value associated with SDLPUI_VC_VALUE will cause that value to be
+ *     coerced to the new range.  For a sdlpui_menu_button, the value will be
+ *     coerced to the new maximum if it exceeds the new maximum.  For a
+ *     sdlpui_scroll_bar, the value will be coerced to the new maximum minus
+ *     the slider size (the new slider size if included in the changes
+ *     otherwise the current slider size) if it exceeds that quantity.
  *   - SDLPUI_VC_MINIMUM, integer :  Changes the minimum for the control.
  *     Relevant for sdlpui_menu_button if it represents a range of integers.
- *     If the  control is a sdlpui_menu_button, the new minimum must not be
- *     larger than the maximum (either the new maximum if included in the
- *     changes or the current maximum).  Changing the minimum without also
- *     changing the value associated with SDLPUI_VC_VALUE will cause that value
- *     to be the new minimum if that value is less than the new minimum.
+ *     Also relevant for sdlpui_scroll_bar.  If the control is a
+ *     sdlpui_menu_button, the new minimum must not be larger than the maximum
+ *     (the new maximum if included in the changes otherwise the current
+ *     maximum).  If the control is a sdlpui_scroll_bar, the new minimum must
+ *     not be larger than the maximum (the new maximum if included in the
+ *     changes otherwise the current maximum) minus the slider size (the new
+ *     slider size if included in the changes otherwise the current slider
+ *     size).  Changing the minimum without also changing the value associated
+ *     with SDLPUI_VC_VALUE will cause that value to be the new minimum if
+ *     that value is less than the new minimum.
+ *   - SDLPUI_VC_SELECTION, integer :  Sets the index of the selection in the
+ *     control (or -1 if there is no selection).  Relevant for
+ *     sdlpui_scrolled_list.  The new selection must be -1 or, if the count
+ *     (the new count if SDLPUI_VC_COUNT is in the changes otherwise the
+ *     current count) is positive, [0, count - 1].
+ *   - SDLPUI_VC_SLIDER_SIZE, unsigned integer : Sets the number of values
+ *     under the slider minus one.  Relevant for a sdlpui_scroll_bar.  The new
+ *     slider size must be less than or equal to the maximum (the new maximum
+ *     if included in the changes otherwise the current maximum) minus the
+ *     minimum (the new minimum if included in the changes otherwise the
+ *     current minimum).
  *   - SDLPUI_VC_VALUE, integer :  Changes the value of the control.  Relevant
  *     for sdlpui_menu_button if it represents a range of integers, a toggle,
- *     or an indicator.  If the control is a sdlpui_menu_button that represents
- *     a toggle or an indicator, a non-zero new value puts the control in the
- *     "on" state and the a new value of zero puts the control in the "off"
- *     state.  If the control is a sdlpui_menu_button representing an integer
- *     range, the new value must fall in that range:  it must be greater than
- *     or equal to the minimum (either the new minimum if included in the
- *     changes or the current minimum) and less than or equal to the maximum
- *     (either the new maximum if included in the changes or the current
- *     maximum).
+ *     or an indicator.  Also relevant for sdlpui_scroll_bar.  If the control
+ *     is a sdlpui_menu_button that represents a toggle or an indicator, a
+ *     non-zero new value puts the control in the "on" state and the a new
+ *     value of zero puts the control in the "off" state.  If the control is a
+ *     sdlpui_menu_button representing an integer range, the new value must
+ *     fall in that range:  it must be greater than or equal to the minimum
+ *     (the new minimum if included in the changes otherwise the current
+ *     minimum) and less than or equal to the maximum (the new maximum if
+ *     included in the changes otherwise the current maximum).  If the control
+ *     is a sdlpui_scroll_bar, the new value must be greater than or equal to
+ *     the minimum (the new minimum if included in the changes otherwise the
+ *     current minimum) and less than or equal to the maximum (the new maximum
+ *     if included in the changes otherwise the current maximum) minus the
+ *     slider size (the new slider size if included in the changes otherwise
+ *     the current slider size).
+ *   - SDLPUI_VC_VIEW_START, integer :  Sets the starting point of the view
+ *     that the control presents from a larger set.  Relevant for
+ *     sdlpui_scrolled_list where the value is the 0-based index of the first
+ *     element currently in view.
+ *
+ *     Changes with SDLPUI_VC_COUNT or SDLPUI_VC_VIEW_START for a
+ *     sdlpui_scrolled_list control can have side effects on which components
+ *     have key or mouse focus.  For the mouse focus, the policy is to have
+ *     mouse events route to the element with the same position, relative to
+ *     the start of the view port, as the current element with mouse focus.
+ *     When that is not possible, mouse focus is lost.  For key focus, if it
+ *     is the same as the mouse focus then it set to the same component as the
+ *     mouse focus is set to.  Otherwise, if the element with key focus is no
+ *     longer fully in view, the key focus is set to the first element in view,
+ *     if any.
  */
 SDL_bool sdlpui_set_values(struct sdlpui_control *c, struct sdlpui_dialog *d,
 		struct sdlpui_window *w, SDL_bool notify,
@@ -2621,6 +5938,263 @@ void sdlpui_create_push_button(struct sdlpui_control *c, const char *caption,
 	c->priv = pbp;
 	c->id = id;
 	c->type_code = SDLPUI_CTRL_PUSH_BUTTON;
+}
+
+
+/**
+ * Initializes the contents of c to be appropriate for a scroll bar control.
+ *
+ * \param c points to the control to be initialized.  Must not be NULL.
+ * \param callback is the function to invoke when the value represented by
+ * the scroll bar changes.  It may be NULL.  When invoked the callback is passed
+ * a pointer to the scroll bar, a pointer to the dialog containing the scroll
+ * bar, a pointer to the window containing that dialog, an enum
+ * sdlpui_action_hint which indicates the type of event that triggered the
+ * callback, and an int that is the current value for the scroll bar.
+ * \param tag is a value the application can use as it wishes to have scroll
+ * bars with the same callback act differently.
+ * \param disabled will, if not SDL_FALSE, cause the scroll bar to ignore
+ * button or keyboard events and be displayed with an altered appearance until
+ * the scroll bar is reenabled.
+ * \param horizontal will, if not SDL_FALSE, cause the scroll bar to be
+ * displayed horizontally.  Otherwise, the scroll bar will be displayed
+ * vertically.
+ * \param reversed will, if not SDL_FALSE, cause the top (if the scroll bar is
+ * vertical) or left (if the scroll bar is horizontal) of the scroll bar to
+ * correspond to the maximum value.  Otherwise, the bottom (if the scroll bar
+ * is vertical) or right (if the scroll bar is horizontal) of the scroll bar
+ * corresponds to the maximum value.
+ * \param min_value is the minimum allowed for the value that the scroll bar
+ * represents.
+ * \param max_value is the maximum allowed for the value that the scroll bar
+ * represents.  max_value must be greater than or equal to min_value.
+ * \param curr_value is the current setting for the value that the scroll bar
+ * represents.  curr_value must be greater than or equal to min_value and
+ * less than or equal to max_value - slider_size.
+ * \param slider_size is one less than the number of values that the slider
+ * represents.  It must be less than or equal to max_value - min_value.
+ *
+ * Note that the bounding rectangle for the control is not set.  The caller
+ * should set c->rect.width and c->rect.height (perhaps in conjunction with
+ * c->ftb->query_natural_size) and set c->rect.x and c->rect.y directly to
+ * position the control in a dialog.
+ */
+void sdlpui_create_scroll_bar(struct sdlpui_control *c,
+		void (*callback)(
+			struct sdlpui_control*, struct sdlpui_dialog*,
+			struct sdlpui_window*, enum sdlpui_action_hint, int),
+		int tag, SDL_bool disabled, SDL_bool horizontal,
+		SDL_bool reversed, int curr_value, int min_value, int max_value,
+		unsigned int slider_size)
+{
+	Uint32 id = sdlpui_reserve_id();
+	struct sdlpui_scroll_bar *psb;
+	unsigned int range, ucurr;
+
+	if (!id) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"could not acquire control ID in "
+			"sdlpui_create_scroll_bar()");
+		sdlpui_force_quit();
+	}
+	if (max_value < min_value) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"maximum value, %d, is less than minimum value, %d, in "
+			"sdlpui_create_scroll_bar()", max_value, min_value);
+		sdlpui_force_quit();
+	}
+	if (curr_value < min_value) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"value is less than minimum value in "
+			"sdlpui_create_scroll_bar()");
+		sdlpui_force_quit();
+	}
+	if (min_value >= 0) {
+		range = (unsigned int)(max_value - min_value);
+		ucurr = (unsigned int)(curr_value - min_value);
+	} else {
+		if (max_value <= 0) {
+			range = (unsigned int)(1 + max_value - (min_value + 1));
+		} else {
+			range = 1 + (unsigned int)max_value
+				+ (unsigned int)(-(min_value + 1));
+		}
+		if (curr_value <= 0) {
+			ucurr = (unsigned int)(1 + curr_value
+				- (min_value + 1));
+		} else {
+			ucurr = 1 + (unsigned int)curr_value
+				+ (unsigned int)(-(min_value + 1));
+		}
+	}
+	if (slider_size > range) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"slider size exceeds the value range in "
+			"sdlpui_create_scroll_bar()");
+		sdlpui_force_quit();
+	}
+	if (ucurr > range - slider_size) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"value exceeds the maximum value minus the slider size "
+			" in slpui_create_scroll_bar()");
+		sdlpui_force_quit();
+	}
+	psb = SDL_malloc(sizeof(*psb));
+	if (!psb) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"out of memory in sdlpui_create_scroll_bar()");
+		sdlpui_force_quit();
+	}
+	psb->callback = callback;
+	psb->parentd = 0;
+	psb->parentw = 0;
+	psb->drag_timer = 0;
+	psb->stamp_motion = 0;
+	psb->slsz = slider_size;
+	psb->range = range;
+	psb->curr = ucurr;
+	psb->old = ucurr;
+	psb->min = min_value;
+	psb->max = max_value;
+	psb->tag = tag;
+	psb->disabled = (disabled) ? SDL_TRUE : SDL_FALSE;
+	psb->hor = (horizontal) ? SDL_TRUE : SDL_FALSE;
+	psb->reversed = (reversed) ? SDL_TRUE : SDL_FALSE;
+	c->ftb = &scroll_bar_funcs;
+	c->priv = psb;
+	c->id = id;
+	c->type_code = SDLPUI_CTRL_SCROLL_BAR;
+}
+
+
+/**
+ * Initializes the contents of c to be appropriate for a scrolled list control.
+ *
+ * \param c points to the control to be initialized.  Must not be NULL.
+ * \param renderer is the function to invoke to render one element of the
+ * scrolled list.  It may be NULL.  The rectangle argument passed to the
+ * function points to the destination for rendering.  There will be a clip
+ * rectangle in place to limit what is rendered to the bounds of the scrolled
+ * list.  The first integer argument passed to the function is the index,
+ * [0, list count - 1], of the element to be rendered.  The second integer
+ * argument passed to the function is non-zero if the item is selected and
+ * zero if it is not selected.  The last argument passed to the function is
+ * the closure argument passed to sdlpui_create_scrolled_list().
+ * \param select_cb is the function to invoke when the selection for scrolled
+ * list changes.  It may be NULL and then the user can not change the selection
+ * with the mouse or keyboard.  The integer argument passed to the function
+ * is the index, [0, list count - 1], of the new selection or -1 to indicate
+ * no selection.  The last argument passed to the function is the closure
+ * argument passed to sdlpui_create_scrolled_list().
+ * \param view_cb is the function to invoke when the start of the view port
+ * for the scrolled list changes.  It may be NULL.  The integer argument
+ * passed to the function in the index, [0, list count - 1], of the new start
+ * for the viewport.  The last argument passed to the function is the closure
+ * argument passed to sdlpui_create_scrolled_list().
+ * \param closure will be passed to the renderer, selection, and view port
+ * callbacks.
+ * \param tag is a value the application can use as it wishes to have scroll
+ * bars with the same callback act differently.
+ * \param disabled will, if not SDL_FALSE, cause the scrolled list to ignore
+ * button or keyboard events and be displayed with an altered appearance until
+ * the scrolled list is reenabled.
+ * \param horizontal will, if not SDL_FALSE, cause the scrolled list to be
+ * displayed horizontally.  Otherwise, the scrolled list will be displayed
+ * vertically.
+ * \param count is the number of elements in the list.  It must not be
+ * negative.
+ * \param ldim is the size, in pixels and in the direction of the list, of
+ * the viewport into the list.
+ * \param sdim is the natural size, in pixels, for each element of the list
+ * in the direction of the list.
+ * \param xdim is the natural size, in pixels, for each element of the list
+ * in the other direction.
+ * \param selection is the current selection for the list or -1 for no
+ * current selection.  When not equal to -1, it must be in [0, count - 1].
+ *
+ * Note that the bounding rectangle for the control is not set to useful
+ * values.  The caller should set c->rect.width and c->rect.height (perhaps
+ * in conjunction with c->ftb->query_natural_size) and set c->rect.x and
+ * c->rect.y directly to position the control in a dialog.
+ */
+void sdlpui_create_scrolled_list(struct sdlpui_control *c,
+		void (*renderer)(
+			struct sdlpui_control*, struct sdlpui_dialog*,
+			struct sdlpui_window*, SDL_Renderer*, const SDL_Rect*,
+			int, SDL_bool, void*),
+		void (*select_cb)(struct sdlpui_control*,
+			struct sdlpui_dialog*, struct sdlpui_window*,
+			enum sdlpui_action_hint, int, void*),
+		void (*view_cb)(struct sdlpui_control*,
+			struct sdlpui_dialog*, struct sdlpui_window*,
+			enum sdlpui_action_hint, int, void*),
+		void *closure, int tag, SDL_bool disabled, SDL_bool horizontal,
+		int count, int ldim, int sdim, int xdim, int selection)
+{
+	Uint32 id = sdlpui_reserve_id();
+	struct sdlpui_scrolled_list *psl;
+
+	if (!id) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"could not acquire control ID in "
+			"sdlpui_create_scrolled_list()");
+		sdlpui_force_quit();
+	}
+	if (count < 0) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"count, %d, is less than zero in "
+			"sdlpui_create_scrolled_list()", count);
+		sdlpui_force_quit();
+	}
+	if (selection < -1 || selection >= count) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"selection, %d, is less than -1 or greater than or "
+			"equal to the count, %d, in "
+			"sdlpui_create_scrolled_list()", selection, count);
+		sdlpui_force_quit();
+	}
+	if (ldim <= 2) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"view port dimension, %d, is less than 3 in "
+			"sdlpui_create_scrolled_list()", ldim);
+		sdlpui_force_quit();
+	}
+	if (sdim <= 0 || xdim <= 0) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"element dimensions, %d x %d, take up no space in "
+			"sdlpui_create_scrolled_list()", sdim, xdim);
+		sdlpui_force_quit();
+	}
+	psl = SDL_malloc(sizeof(*psl));
+	if (!psl) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"out of memory in sdlpui_create_scrolled_list()");
+		sdlpui_force_quit();
+	}
+	psl->render_cb = renderer;
+	psl->select_cb = select_cb;
+	psl->view_cb = view_cb;
+	psl->closure = closure;
+	psl->tag = tag;
+	psl->count = count;
+	psl->ldim = ldim;
+	/* Add two to leave space to indicate when an element has focus. */
+	psl->sdim = sdim + 2;
+	psl->xdim = xdim + 2;
+	psl->ivis = 0;
+	psl->selection = selection;
+	psl->disabled = (disabled) ? SDL_TRUE : SDL_FALSE;
+	psl->hor = (horizontal) ? SDL_TRUE : SDL_FALSE;
+	c->ftb = &scrolled_list_funcs;
+	c->priv = psl;
+	/*
+	 * Set so queries about the number of visible elements can be done
+	 * reliably even before the caller first resizes the control.
+	 */
+	c->rect.h = 0;
+	c->rect.w = 0;
+	c->id = id;
+	c->type_code = SDLPUI_CTRL_SCROLLED_LIST;
 }
 
 
@@ -3001,13 +6575,22 @@ int sdlpui_help_get_values(const struct sdlpui_values *vals, va_list vp)
 	while (1) {
 		int code = va_arg(vp, int);
 		int *ptr;
+		unsigned int *uptr;
 
 		if (code == SDLPUI_VC_NULL) {
 			return count;
 		}
-		ptr = va_arg(vp, int*);
 		switch (code) {
+		case SDLPUI_VC_COUNT:
+			ptr = va_arg(vp, int*);
+			if (vals->count.set) {
+				*ptr = vals->count.val;
+				++count;
+			}
+			break;
+
 		case SDLPUI_VC_MAXIMUM:
+			ptr = va_arg(vp, int*);
 			if (vals->maximum.set) {
 				*ptr = vals->maximum.val;
 				++count;
@@ -3015,15 +6598,49 @@ int sdlpui_help_get_values(const struct sdlpui_values *vals, va_list vp)
 			break;
 
 		case SDLPUI_VC_MINIMUM:
+			ptr = va_arg(vp, int*);
 			if (vals->minimum.set) {
 				*ptr = vals->minimum.val;
 				++count;
 			}
 			break;
 
+		case SDLPUI_VC_SELECTION:
+			ptr = va_arg(vp, int*);
+			if (vals->selection.set) {
+				*ptr = vals->selection.val;
+				++count;
+			}
+			break;
+
+		case SDLPUI_VC_SLIDER_SIZE:
+			uptr = va_arg(vp, unsigned int*);
+			if (vals->slider_size.set) {
+				*uptr = vals->slider_size.val;
+				++count;
+			}
+			break;
+
 		case SDLPUI_VC_VALUE:
+			ptr = va_arg(vp, int*);
 			if (vals->value.set) {
 				*ptr = vals->value.val;
+				++count;
+			}
+			break;
+
+		case SDLPUI_VC_VIEW_COUNT:
+			ptr = va_arg(vp, int*);
+			if (vals->view_count.set) {
+				*ptr = vals->view_count.val;
+				++count;
+			}
+			break;
+
+		case SDLPUI_VC_VIEW_START:
+			ptr = va_arg(vp, int*);
+			if (vals->view_start.set) {
+				*ptr = vals->view_start.val;
 				++count;
 			}
 			break;
@@ -3066,13 +6683,24 @@ SDL_bool sdlpui_help_set_values(struct sdlpui_values *vals, va_list vp)
 
 	while (1) {
 		int code = va_arg(vp, int), val;
+		unsigned int uval;
 
 		if (code == SDLPUI_VC_NULL) {
 			break;
 		}
-		val = va_arg(vp, int);
 		switch (code) {
+		case SDLPUI_VC_COUNT:
+			val = va_arg(vp, int);
+			if (vals->count.set) {
+				vals->count.val = val;
+				vals->count.set = 1;
+			} else {
+				any_bad = SDL_TRUE;
+			}
+			break;
+
 		case SDLPUI_VC_MAXIMUM:
+			val = va_arg(vp, int);
 			if (vals->maximum.set) {
 				vals->maximum.val = val;
 				vals->maximum.set = 1;
@@ -3082,6 +6710,7 @@ SDL_bool sdlpui_help_set_values(struct sdlpui_values *vals, va_list vp)
 			break;
 
 		case SDLPUI_VC_MINIMUM:
+			val = va_arg(vp, int);
 			if (vals->minimum.set) {
 				vals->minimum.val = val;
 				vals->minimum.set = 1;
@@ -3090,10 +6719,41 @@ SDL_bool sdlpui_help_set_values(struct sdlpui_values *vals, va_list vp)
 			}
 			break;
 
+		case SDLPUI_VC_SELECTION:
+			val = va_arg(vp, int);
+			if (vals->selection.set) {
+				vals->selection.val = val;
+				vals->selection.set = 1;
+			} else {
+				any_bad = SDL_TRUE;
+			}
+			break;
+
+		case SDLPUI_VC_SLIDER_SIZE:
+			uval = va_arg(vp, unsigned int);
+			if (vals->slider_size.set) {
+				vals->slider_size.val = uval;
+				vals->slider_size.set = 1;
+			} else {
+				any_bad = SDL_TRUE;
+			}
+			break;
+
 		case SDLPUI_VC_VALUE:
+			val = va_arg(vp, int);
 			if (vals->value.set) {
 				vals->value.val = val;
 				vals->value.set = 1;
+			} else {
+				any_bad = SDL_TRUE;
+			}
+			break;
+
+		case SDLPUI_VC_VIEW_START:
+			val = va_arg(vp, int);
+			if (vals->view_start.set) {
+				vals->view_start.val = val;
+				vals->view_start.set = 1;
 			} else {
 				any_bad = SDL_TRUE;
 			}

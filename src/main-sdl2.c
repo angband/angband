@@ -50,13 +50,17 @@
 #include "ui-prefs.h"
 #include "ui-signals.h"
 #include "ui-term.h"
+#include "z-file.h"
 
 #define MAX_SUBWINDOWS \
 	ANGBAND_TERM_MAX
 /* that should be plenty... */
 #define MAX_WINDOWS 4
 
-/* Need the timer subsystem for momentary feedback about initiating an action */
+/*
+ * Need the timer subsystem for momentary feedback about initiating an action
+ * and for scroll bars
+ */
 #define INIT_SDL_FLAGS \
 	(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER)
 #define INIT_IMG_FLAGS \
@@ -115,6 +119,38 @@
 #define MAX_VECTOR_FONT_SIZE 64
 #define MIN_VECTOR_FONT_SIZE 4
 
+/**
+ * Number of characters to show for each directory in the single file
+ * selection dialog
+ */
+#define FILE_SINGLE_DIR_LENGTH (15)
+
+/**
+ * Number of characters to show for each file in the single file selection
+ * dialog
+ */
+#define FILE_SINGLE_FILE_LENGTH (25)
+
+/**
+ * Horizontal spacing, in pixels, between components in the single file
+ * selection dialog
+ */
+#define FILE_SINGLE_HOR_SPACE (16)
+
+/** Default width, in screen pixels, for the preview part of the font browser */
+#define FONT_BROWSER_PREVIEW_WIDTH (200)
+
+/**
+ * Default height, in screen pixels, for the preview part of the font browser
+ */
+#define FONT_BROWSER_PREVIEW_HEIGHT (100)
+
+/**
+ * Prepended to font names in the configuration file if the font is not
+ * from the lib/fonts directory.
+ */
+#define CUSTOM_FONT_PREFIX "NOTPRESET,"
+
 /* update period in window delays (160 milliseconds, assuming 60 fps) */
 #define DEFAULT_IDLE_UPDATE_PERIOD 10
 
@@ -152,6 +188,103 @@
 
 #define DEFAULT_SNAP_RANGE(window) (window->app->def_font_w)
 
+/**
+ * Holds the private data for a sdlpui_dialog, used to represent a file
+ * browser with single selection.  This is here, rather than in
+ * sdl2/pui-dlg.{c,h}, because it uses directory handling functions from
+ * z-file.{c,h}.  The type_code value in sdlpui_dialog for this type of
+ * dialog is MY_DIALOG_FILE_SINGLE.
+ */
+struct my_file_single_dialog {
+	char **names;	/**< flat array of names for the files, not directories,
+				in the directory being browsed */
+	char **dirs;	/**< flat array of names for the directories in the
+				directory being browsed */
+	char *cur;	/**< full path name, with a trailing path separator,
+				for the directory being browsed */
+	char *fallback; /**< path to use if the directory to be browsed could
+				not be opened; may be NULL */
+	SDL_bool (*filter_callback)(const char*, void*);
+			/**< passed the full path to a file and returns
+				whether that file should be included in names;
+				may be NULL to include all files in names */
+	void *filter_closure;
+			/**< passed as the last argument to filter_callback */
+	void (*select_callback)(struct sdlpui_dialog*, struct sdlpui_window*,
+		int, void*);
+			/**< invoked when changing the selected file; passed a
+				pointer to the dialog, a pointer to its
+				containing window, the index of the selection
+				(-1 for no selection), and select_closure */
+	void *select_closure;
+			/**< passed as the last argument to select_callback */
+	void (*dismiss_callback)(struct sdlpui_dialog*, struct sdlpui_window*,
+		int, void*);
+			/**< invoked when dismissing the dialog; passed a
+				pointer to the dialog, a pointer to its
+				containing window, the index of the selection
+				(-1 for no selection), and dismiss_closure */
+	void *dismiss_closure;
+			/**< passed as the last argument to dismiss_callback */
+	struct sdlpui_panel* panel;
+			/**< optional part, NULL if unused, to allow
+				specializing the file dialog to display extra
+				information */
+	struct sdlpui_control names_list;
+			/**< scrolled list that presents names */
+	struct sdlpui_control names_scroll;
+			/**< the scroll bar attached to names_list */
+	struct sdlpui_control names_label;
+			/**< label attached to names_list */
+	struct sdlpui_control dirs_list;
+			/**< scrolled list that presents dirs */
+	struct sdlpui_control dirs_scroll;
+			/**< the scroll bar attached to dirs_list */
+	struct sdlpui_control dirs_label;
+			/**< label attached to dirs_list */
+	struct sdlpui_control up_button;
+			/**< when pressed, changes the directory being browsed
+				to the parent of the current directory */
+	struct sdlpui_control ok_button;
+			/**< when pressed, dismisses the dialog and invokes
+				dismiss_func with the current selection, if
+				any */
+	struct sdlpui_control cancel_button;
+			/**< when pressed, dismisses the dialog and invokes
+				dismiss_func with a selection of -1 */
+	struct sdlpui_control refresh_button;
+			/**< when pressed, rescans the directory and redraws
+				the dialog; allow that since we do not monitor
+				for filesystem changes */
+	size_t l_curr;	/**< length of cur */
+	size_t l_root;	/**< length of root portion of cur */
+	int n_names;	/**< number of entries in use in names */
+	int n_dirs;	/**< number of entries in use in dirs */
+	int max_names;	/**< number of entries allocated in names */
+	int max_dirs;	/**< number of entries allocated in dirs */
+};
+
+/**
+ * Holds the private data for the panel inserted into the single file selection
+ * dialog to make it appropriate for use as a font browser.  The panel allows
+ * control of the font's size when the font is not bitmapped and a preview
+ * rendering of some glyphs.  The type_code value in sdlpui_panel for this
+ * type of panel is MY_FONT_BROWSER_PANEL.
+ */
+struct my_font_browser_panel {
+	struct subwindow *subwindow;
+	char *selected_file;
+	TTF_Font *selected_font;
+	struct sdlpui_control ptsz_bigdec_button;
+	struct sdlpui_control ptsz_dec_button;
+	struct sdlpui_control ptsz_label;
+	struct sdlpui_control ptsz_inc_button;
+	struct sdlpui_control ptsz_biginc_button;
+	int point_size;
+	int min_ptsz;
+	int max_ptsz;
+};
+
 enum wallpaper_mode {
 	/* so that we won't forget to actually set wallpaper */
 	WALLPAPER_INVALID = 0,
@@ -165,6 +298,16 @@ enum font_type {
 	FONT_TYPE_INVALID = 0,
 	FONT_TYPE_RASTER,
 	FONT_TYPE_VECTOR
+};
+
+struct font_info {
+	char *name;		/**< final component of path if one of the
+					preset fonts; full path if not a
+					preset font */
+	int index;		/**< index of the font in the application's
+					list of preset fonts or -1 if the font
+					is not a preset font */
+	enum font_type type;
 };
 
 struct ttf {
@@ -207,11 +350,9 @@ struct font_cache {
 
 struct font {
 	struct ttf ttf;
-	char *name;
-	char *path;
+	struct font_info *info;
+	/** size for the font if not a bitmapped font; otherwise 0 */
 	int size;
-	/* index of font in the application's fonts array */
-	int index;
 
 	struct font_cache cache;
 };
@@ -290,6 +431,11 @@ struct subwindow {
 	SDL_Texture *texture;
 
 	struct font *font;
+	/**
+	 * This is transiently used during font selection to hold a copy
+	 * of font's info if it is not a preset font.
+	 */
+	struct font_info *custom_info;
 
 	struct sdlpui_window *window;
 	struct term *term;
@@ -396,6 +542,8 @@ struct sdlpui_window {
 	struct sdlpui_dialog *shorte;
 	/** The SDL details dialog; NULL if not currently displayed */
 	struct sdlpui_dialog *detaild;
+	/** The font selection dialog; NULL if not currently displayed */
+	struct sdlpui_dialog *fontd;
 
 	int pixelformat;
 
@@ -415,14 +563,6 @@ struct sdlpui_window {
 	 * window.  Both will be NULL if no menus/dialogs are active.
 	 */
 	struct sdlpui_dialog *d_head, *d_tail;
-};
-
-struct font_info {
-	char *name;
-	char *path;
-	int size;
-	int index;
-	enum font_type type;
 };
 
 struct shortcut_editor_data {
@@ -449,6 +589,10 @@ struct my_app {
 	 * directly from the menus
 	 */
 	struct font_info *fonts;
+	/**
+	 * NULL or the most recently visited directory by the font browser
+	 */
+	char *last_font_dir;
 	struct subwindow subwindows[MAX_SUBWINDOWS];
 	struct sdlpui_window windows[MAX_WINDOWS];
 	struct keypress menu_shortcuts[MAX_WINDOWS];
@@ -491,14 +635,15 @@ static void dump_config_file(const struct my_app *a);
 static void init_colors(struct my_app *a);
 static void start_windows(struct my_app *a);
 static void start_window(struct sdlpui_window *window);
-static void load_font(struct font *font);
+static bool load_font(struct font *font);
 static bool reload_font(struct subwindow *subwindow,
-		const struct font_info *info);
+		const struct font_info *info, int size);
+static void free_font_info(struct font_info *font_info);
 static void free_font(struct font *font);
 static const struct font_info *find_font_info(const struct font_info *fonts,
 		int nfonts, const char *name);
 static struct font *make_font(const struct sdlpui_window *window,
-		const char *name, int size);
+		const struct font_info *info, int size);
 static struct sdlpui_window *get_new_window(struct my_app *a, unsigned index);
 static void wipe_window(struct sdlpui_window *window, int display);
 /* create default config for spawning a window via gui */
@@ -528,6 +673,7 @@ static struct subwindow *make_subwindow(struct sdlpui_window *window,
 static void sort_to_top(struct sdlpui_window *window);
 static void bring_to_top(struct sdlpui_window *window,
 		struct subwindow *subwindow);
+static bool is_font_file(const char *path);
 static void render_borders(struct subwindow *subwindow);
 static SDL_Texture *load_image(const struct sdlpui_window *window,
 		const char *path);
@@ -559,7 +705,1542 @@ static void recreate_textures(struct my_app *a, bool all);
 
 const char help_sdl2[] = "SDL2 frontend, subopts -v";
 static struct my_app g_app;
+static Uint32 MY_DIALOG_FILE_SINGLE;
+static Uint32 MY_FONT_BROWSER_PANEL;
 static Uint32 MY_SHORTCUT_EDITOR;
+
+static void render_file_single(struct sdlpui_dialog *d,
+		struct sdlpui_window *w)
+{
+	struct SDL_Renderer *r = sdlpui_get_renderer(w);
+	SDL_Rect dst_r = d->rect;
+	struct my_file_single_dialog *psd;
+	const SDL_Color *color;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	SDLPUI_RENDER_TRACER("file single dialog", d, "(not extracted)",
+		d->rect, d->rect, d->texture);
+
+	SDL_SetRenderTarget(r, d->texture);
+	color = sdlpui_get_color(w, SDLPUI_COLOR_DIALOG_BG);
+	SDL_SetRenderDrawColor(r, color->r, color->g, color->b, color->a);
+	if (d->texture) {
+		dst_r.x = 0;
+		dst_r.y = 0;
+		SDL_RenderClear(r);
+	} else {
+		SDL_RenderFillRect(r, &dst_r);
+	}
+	if (psd->dirs_label.ftb->render) {
+		(*psd->dirs_label.ftb->render)(&psd->dirs_label, d, w, r);
+	}
+	if (psd->up_button.ftb->render) {
+		(*psd->up_button.ftb->render)(&psd->up_button, d, w, r);
+	}
+	if (psd->dirs_list.ftb->render) {
+		(*psd->dirs_list.ftb->render)(&psd->dirs_list, d, w, r);
+	}
+	if (psd->dirs_scroll.ftb->render) {
+		(*psd->dirs_scroll.ftb->render)(&psd->dirs_scroll, d, w, r);
+	}
+	if (psd->names_label.ftb->render) {
+		(*psd->names_label.ftb->render)(&psd->names_label, d, w, r);
+	}
+	if (psd->names_list.ftb->render) {
+		(*psd->names_list.ftb->render)(&psd->names_list, d, w, r);
+	}
+	if (psd->names_scroll.ftb->render) {
+		(*psd->names_scroll.ftb->render)(&psd->names_scroll, d, w, r);
+	}
+	if (psd->panel && psd->panel->ftb->render) {
+		(*psd->panel->ftb->render)(psd->panel, d, w, r);
+	}
+	if (psd->ok_button.ftb->render) {
+		(*psd->ok_button.ftb->render)(&psd->ok_button, d, w, r);
+	}
+	if (psd->cancel_button.ftb->render) {
+		(*psd->cancel_button.ftb->render)(&psd->cancel_button, d, w, r);
+	}
+	if (psd->refresh_button.ftb->render) {
+		(*psd->refresh_button.ftb->render)(&psd->refresh_button, d, w,
+			r);
+	}
+}
+
+static struct sdlpui_control *goto_file_single_first_control(
+		struct sdlpui_dialog *d, struct sdlpui_window *w)
+{
+	struct my_file_single_dialog *psd;
+	int comp_ind;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	SDL_assert(psd->cancel_button.ftb->get_interactable_component);
+	comp_ind = (psd->cancel_button.ftb->get_interactable_component)(
+		&psd->cancel_button, SDL_TRUE);
+	sdlpui_begin_focus_transaction();
+	(void)sdlpui_change_focus(&psd->cancel_button, comp_ind - 1,
+		d, w, SDLPUI_ACTION_HINT_KEY, SDL_FALSE, SDL_TRUE);
+	sdlpui_end_focus_transaction();
+	return &psd->cancel_button;
+}
+
+static void step_file_single_control(struct sdlpui_dialog *d,
+		struct sdlpui_window *w, struct sdlpui_control *c,
+		SDL_bool forward)
+{
+	struct my_file_single_dialog *psd;
+	struct sdlpui_control *controls[9];
+	int comp_ind, ncntrl, ipanel, i, ncycle;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+
+	/*
+	 * If the control is a compound control, handle stepping within it
+	 * first.  If it is not a compound control or stepping within it fails,
+	 * will need to step between controls.
+	 */
+	comp_ind = (c->ftb->step_within)
+		? (*c->ftb->step_within)(c, forward) : 0;
+	if (comp_ind) {
+		sdlpui_begin_focus_transaction();
+		(void)sdlpui_change_focus(c, comp_ind - 1, d, w,
+			SDLPUI_ACTION_HINT_KEY, SDL_FALSE, SDL_TRUE);
+		sdlpui_end_focus_transaction();
+		return;
+	}
+
+	ncntrl = (int)(sizeof(controls) / sizeof(controls[0]));
+	/* Put in focus order with the one that gets focus by default first. */
+	controls[0] = &psd->cancel_button;
+	controls[1] = &psd->refresh_button;
+	controls[2] = &psd->dirs_list;
+	controls[3] = &psd->dirs_scroll;
+	controls[4] = &psd->up_button;
+	controls[5] = &psd->names_list;
+	controls[6] = &psd->names_scroll;
+	/* This is a placeholder for the panel if there is one. */
+	controls[7] = NULL;
+	ipanel = 7;
+	controls[8] = &psd->ok_button;
+
+	/* Find the control in the dialog. */
+	for (i = 0; i < ncntrl; ++i) {
+		if (i != ipanel && c->id == controls[i]->id) {
+			break;
+		}
+	}
+
+	/*
+	 * Find the control before or after, depending on forward, that can
+	 * accept focus.
+	 */
+	ncycle = 0;
+	while (1) {
+		int comp_ind;
+
+		if (ncycle >= ncntrl) {
+			/* Tried all of the controls and none accepted focus. */
+			break;
+		}
+
+		if (i >= ncntrl) {
+			/* Did not find the control. */
+			if (psd->panel && psd->panel->ftb->step_control) {
+				/* Assume the control is in the panel. */
+				if (psd->panel->ftb->step_control) {
+					c = (*psd->panel->ftb->step_control)(
+						psd->panel, d, w, c, forward);
+				} else {
+					c = NULL;
+				}
+				if (!c) {
+					/*
+					 * Could not step within the panel so
+					 * try stepping outside.  Since we
+					 * were stepping within the panel, that
+					 * does not count towards ncycle.
+					 */
+					i = ipanel;
+					continue;
+				}
+			} else {
+				/*
+				 * Go to the control that gets focus by default.
+				 */
+				i = 0;
+				c = controls[0];
+			}
+		} else {
+			if (forward) {
+				++i;
+				if (i == ncntrl) i = 0;
+			} else {
+				--i;
+				if (i < 0) i = ncntrl - 1;
+			}
+			if (i == ipanel) {
+				if (forward) {
+					if (psd->panel && psd->panel->ftb->goto_first_control) {
+						c = (*psd->panel->ftb->goto_first_control)(
+							psd->panel, d, w);
+					} else {
+						c = NULL;
+					}
+				} else if (psd->panel) {
+					if (psd->panel->ftb->goto_last_control) {
+						c = (*psd->panel->ftb->goto_last_control)(
+							psd->panel, d, w);
+					} else if (psd->panel->ftb->goto_first_control) {
+						c = (*psd->panel->ftb->goto_first_control)(
+							psd->panel, d, w);
+					} else {
+						c = NULL;
+					}
+				} else {
+					c = NULL;
+				}
+				if (!c) {
+					++ncycle;
+					continue;
+				}
+			} else {
+				c = controls[i];
+			}
+		}
+
+		comp_ind = (c->ftb->get_interactable_component)
+			? (*c->ftb->get_interactable_component)(c, forward) : 0;
+		if (comp_ind) {
+			sdlpui_begin_focus_transaction();
+			(void)sdlpui_change_focus(c, comp_ind - 1, d, w,
+				SDLPUI_ACTION_HINT_KEY,  SDL_FALSE, SDL_TRUE);
+			sdlpui_end_focus_transaction();
+			break;
+		}
+		if (i < ncntrl) {
+			++ncycle;
+		}
+	}
+}
+
+static struct sdlpui_control *find_file_single_control_containing(
+		struct sdlpui_dialog *d, struct sdlpui_window *w, Sint32 x,
+		Sint32 y, int *comp_ind)
+{
+	struct my_file_single_dialog *psd;
+	struct sdlpui_control *c = NULL;
+	int ind;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+
+	if (psd->panel && psd->panel->ftb->find_control_containing) {
+		c = (*psd->panel->ftb->find_control_containing)(
+			psd->panel, d, w, x, y, comp_ind);
+		if (c) {
+			return c;
+		}
+	}
+
+	/* Make the coordinates relative to the dialog. */
+	x -= d->rect.x;
+	y -= d->rect.y;
+
+	*comp_ind = 0;
+	if (y < psd->ok_button.rect.y) {
+		if (y < psd->dirs_list.rect.y) {
+			if (y >= psd->up_button.rect.y
+					&& y < psd->up_button.rect.y
+					+ psd->up_button.rect.h
+					&& x >= psd->up_button.rect.x
+					&& x < psd->up_button.rect.x
+					+ psd->up_button.rect.w) {
+				c = &psd->up_button;
+			}
+		} else if (y <= psd->dirs_list.rect.y + psd->dirs_list.rect.h) {
+			if (x >= psd->dirs_list.rect.x && x
+					< psd->dirs_list.rect.x
+					+ psd->dirs_list.rect.w) {
+				if (psd->dirs_list.ftb->get_interactable_component_at) {
+					ind = (*psd->dirs_list.ftb->get_interactable_component_at)(
+						&psd->dirs_list, x, y);
+					if (ind) {
+						*comp_ind = ind - 1;
+						c = &psd->dirs_list;
+					}
+				} else if (psd->dirs_list.ftb->get_interactable_component
+						&& (*psd->dirs_list.ftb->get_interactable_component)(&psd->dirs_list, 1)) {
+					c = &psd->dirs_list;
+				}
+			} else if (x >= psd->dirs_scroll.rect.x
+					&& x < psd->dirs_scroll.rect.x
+					+ psd->dirs_scroll.rect.w) {
+				if (psd->dirs_scroll.ftb->get_interactable_component_at) {
+					ind = (*psd->dirs_scroll.ftb->get_interactable_component_at)(
+						&psd->dirs_scroll, x, y);
+					if (ind) {
+						*comp_ind = ind - 1;
+						c = &psd->dirs_scroll;
+					}
+				} else if (psd->dirs_scroll.ftb->get_interactable_component
+						&& (*psd->dirs_scroll.ftb->get_interactable_component)(&psd->dirs_scroll, 1)) {
+					c = &psd->dirs_scroll;
+				}
+			} else if (x >= psd->names_list.rect.x
+					&& x < psd->names_list.rect.x
+					+ psd->names_list.rect.w) {
+				if (psd->names_list.ftb->get_interactable_component_at) {
+					ind = (*psd->names_list.ftb->get_interactable_component_at)(
+						&psd->names_list, x, y);
+					if (ind) {
+						*comp_ind = ind - 1;
+						c = &psd->names_list;
+					}
+				} else if (psd->names_list.ftb->get_interactable_component
+						&& (*psd->names_list.ftb->get_interactable_component)(&psd->names_list, 1)) {
+					c = &psd->names_list;
+				}
+			} else if (x >= psd->names_scroll.rect.x
+					&& x < psd->names_scroll.rect.x
+					+ psd->names_scroll.rect.w) {
+				if (psd->names_scroll.ftb->get_interactable_component_at) {
+					ind = (*psd->names_scroll.ftb->get_interactable_component_at)(
+						&psd->names_scroll, x, y);
+					if (ind) {
+						*comp_ind = ind - 1;
+						c = &psd->names_scroll;
+					}
+				} else if (psd->names_scroll.ftb->get_interactable_component
+						&& (*psd->names_scroll.ftb->get_interactable_component)(&psd->names_scroll, 1)) {
+					c = &psd->names_scroll;
+				}
+			}
+		}
+	} else if (y < psd->ok_button.rect.y + psd->ok_button.rect.h) {
+		if (x >= psd->ok_button.rect.x && x < psd->ok_button.rect.x
+				+ psd->ok_button.rect.w) {
+			c = &psd->ok_button;
+		} else if (x >= psd->cancel_button.rect.x
+				&& x < psd->cancel_button.rect.x
+				+ psd->cancel_button.rect.w) {
+			c = &psd->cancel_button;
+		} else if (x >= psd->refresh_button.rect.x
+				&& x < psd->refresh_button.rect.x
+				+ psd->refresh_button.rect.w) {
+			c = &psd->refresh_button;
+		}
+	}
+	if (!c || sdlpui_is_disabled(c)) {
+		return NULL;
+	}
+	return c;
+}
+
+static void query_file_single_natural_size(struct sdlpui_dialog *d,
+		struct sdlpui_window *w, int *width, int *height)
+{
+	struct my_file_single_dialog *psd;
+	int dw = 0, dh = 0, pw1, ph1, pw2, ph2, pw3, ph3, pw4, ph4, pw5, ph5,
+		pw6, ph6, pw7, ph7;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+
+	if (psd->panel) {
+		(*psd->panel->ftb->query_natural_size)(psd->panel, d, w,
+			&dw, &dh);
+	}
+
+	(*psd->dirs_label.ftb->query_natural_size)(&psd->dirs_label, d, w,
+		&pw1, &ph1);
+	(*psd->up_button.ftb->query_natural_size)(&psd->up_button, d, w,
+		&pw2, &ph2);
+	(*psd->dirs_list.ftb->query_natural_size)(&psd->dirs_list, d, w,
+		&pw3, &ph3);
+	(*psd->dirs_scroll.ftb->query_natural_size)(&psd->dirs_scroll, d, w,
+		&pw4, &ph4);
+	(*psd->names_label.ftb->query_natural_size)(&psd->names_label, d, w,
+		&pw5, &ph5);
+	(*psd->names_list.ftb->query_natural_size)(&psd->names_list, d, w,
+		&pw6, &ph6);
+	(*psd->names_scroll.ftb->query_natural_size)(&psd->names_scroll, d, w,
+		&pw7, &ph7);
+	pw1 = MAX(pw1 + pw2 + FILE_SINGLE_HOR_SPACE, pw3 + pw4)
+		+ MAX(pw5, pw6 + pw7) + FILE_SINGLE_HOR_SPACE;
+	if (dw < pw1) {
+		dw = pw1;
+	}
+	dh += MAX(ph1, MAX(ph2, ph5)) + MAX(ph3, MAX(ph4, MAX(ph6, ph7)));
+
+	(*psd->ok_button.ftb->query_natural_size)(&psd->ok_button, d, w,
+		&pw1, &ph1);
+	(*psd->cancel_button.ftb->query_natural_size)(&psd->cancel_button, d, w,
+		&pw2, &ph2);
+	(*psd->refresh_button.ftb->query_natural_size)(&psd->refresh_button, d,
+		w, &pw3, &ph3);
+	pw1 += pw2 + pw3 + 2 * FILE_SINGLE_HOR_SPACE;
+	if (dw < pw1) {
+		dw = pw1;
+	}
+	/*
+	 * Leave space between the buttons at the bottom of the dialog and the
+	 * rest.
+	 */
+	dh += 3 * MAX(ph1, MAX(ph2, ph3));
+
+	*width = dw;
+	*height = dh;
+}
+
+static void resize_file_single(struct sdlpui_dialog *d, struct sdlpui_window *w,
+		int width, int height)
+{
+	struct my_file_single_dialog *psd;
+	int x, y, cw1, ch1, cw2, ch2, cw3, ch3, cw4, ch4, cw5, ch5, cw6, ch6,
+		cw7, ch7, rowh;
+	int old_iview, old_nvis, nvis;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+
+#ifndef NDEBUG
+	{
+		int dw, dh;
+
+		query_file_single_natural_size(d, w, &dw, &dh);
+		SDL_assert(width >= dw && height >= dh);
+	}
+#endif
+
+	(*psd->dirs_label.ftb->query_natural_size)(&psd->dirs_label, d, w,
+		&cw1, &ch1);
+	(*psd->up_button.ftb->query_natural_size)(&psd->up_button, d, w,
+		&cw2, &ch2);
+	(*psd->names_label.ftb->query_natural_size)(&psd->names_label, d, w,
+		&cw3, &ch3);
+	rowh = MAX(ch1, MAX(ch2, ch3));
+	(*psd->dirs_list.ftb->query_natural_size)(&psd->dirs_list, d, w,
+		&cw4, &ch4);
+	(*psd->dirs_scroll.ftb->query_natural_size)(&psd->dirs_scroll, d, w,
+		&cw5, &ch5);
+	(*psd->names_list.ftb->query_natural_size)(&psd->names_list, d, w,
+		&cw6, &ch6);
+	(*psd->names_scroll.ftb->query_natural_size)(&psd->names_scroll, d, w,
+		&cw7, &ch7);
+
+	y = 0;
+	x = 0;
+
+	psd->dirs_label.rect.x = x;
+	psd->dirs_label.rect.y = y;
+	if (psd->dirs_label.ftb->resize) {
+		(*psd->dirs_label.ftb->resize)(&psd->dirs_label, d, w, cw1,
+			rowh);
+		SDL_assert(psd->dirs_label.rect.x == x);
+		SDL_assert(psd->dirs_label.rect.y == y);
+	} else {
+		psd->dirs_label.rect.w = cw1;
+		psd->dirs_label.rect.h = rowh;
+	}
+	x += cw1 + FILE_SINGLE_HOR_SPACE;
+	if (x < cw4 + cw5 - cw2) {
+		x = cw4 + cw5 - cw2;
+	}
+	psd->up_button.rect.x = x;
+	psd->up_button.rect.y = y;
+	if (psd->up_button.ftb->resize) {
+		(*psd->up_button.ftb->resize)(&psd->up_button, d, w, cw2, rowh);
+		SDL_assert(psd->up_button.rect.x == x);
+		SDL_assert(psd->up_button.rect.y == y);
+	} else {
+		psd->up_button.rect.w = cw2;
+		psd->up_button.rect.h = rowh;
+	}
+	x += cw2 + FILE_SINGLE_HOR_SPACE;
+	psd->names_label.rect.x = x;
+	psd->names_label.rect.y = y;
+	if (psd->names_label.ftb->resize) {
+		(*psd->names_label.ftb->resize)(&psd->names_label, d, w, cw3,
+			rowh);
+		SDL_assert(psd->names_label.rect.x == x);
+		SDL_assert(psd->names_label.rect.y == y);
+	} else {
+		psd->names_label.rect.w = cw3;
+		psd->names_label.rect.h = rowh;
+	}
+
+	y += rowh;
+	rowh = MAX(ch4, MAX(ch5, MAX(ch6, ch7)));
+
+	psd->dirs_list.rect.x = psd->dirs_label.rect.x;
+	psd->dirs_list.rect.y = y;
+	/*
+	 * Changing the size can affect the number of visible elements.  Update
+	 * the matching scroll bar's slider size, and, when necessary, its
+	 * value and the list's first element in the viewport.
+	 */
+	if (sdlpui_get_values(&psd->dirs_list, d, w,
+			SDLPUI_VC_VIEW_COUNT, &old_nvis,
+			SDLPUI_VC_VIEW_START, &old_iview,
+			SDLPUI_VC_NULL) != 2) {
+		SDL_assert(0);
+	}
+	if (psd->dirs_list.ftb->resize) {
+		(*psd->dirs_list.ftb->resize)(&psd->dirs_list, d, w,
+			MAX(cw4, (psd->up_button.rect.x + psd->up_button.rect.w
+			- psd->dirs_label.rect.x) - cw5), rowh);
+		SDL_assert(psd->dirs_label.rect.x == psd->dirs_label.rect.x);
+		SDL_assert(psd->dirs_label.rect.y == y);
+	} else {
+		psd->dirs_list.rect.w = MAX(cw4, (psd->up_button.rect.x
+			+ psd->up_button.rect.w - psd->dirs_label.rect.x)
+			- cw5);
+		psd->dirs_list.rect.h = rowh;
+	}
+	if (sdlpui_get_values(&psd->dirs_list, d, w,
+			SDLPUI_VC_VIEW_COUNT, &nvis,
+			SDLPUI_VC_NULL) != 1) {
+		SDL_assert(0);
+	}
+	if (nvis != old_nvis) {
+		int slider_size = (psd->n_dirs < nvis)
+			? ((psd->n_dirs > 0) ? psd->n_dirs - 1 : 0)
+			: ((nvis > 0) ? nvis - 1 : 0);
+
+		if (old_iview && old_iview + nvis >= psd->n_dirs) {
+			int new_iview = (psd->n_dirs > nvis) ?
+				psd->n_dirs - nvis : 0;
+
+			if (sdlpui_set_values(&psd->dirs_list, d, w, SDL_FALSE,
+					SDLPUI_ACTION_HINT_NONE,
+					SDLPUI_VC_VIEW_START, new_iview,
+					SDLPUI_VC_NULL)) {
+				SDL_assert(0);
+			}
+			if (sdlpui_set_values(&psd->dirs_scroll, d, w,
+					SDL_FALSE, SDLPUI_ACTION_HINT_NONE,
+					SDLPUI_VC_SLIDER_SIZE, slider_size,
+					SDLPUI_VC_VALUE, new_iview,
+					SDLPUI_VC_NULL)) {
+				SDL_assert(0);
+			}
+		} else if (sdlpui_set_values(&psd->dirs_scroll, d, w, SDL_FALSE,
+				SDLPUI_ACTION_HINT_NONE,
+				SDLPUI_VC_SLIDER_SIZE, slider_size,
+				SDLPUI_VC_NULL)) {
+			SDL_assert(0);
+		}
+	}
+
+	psd->dirs_scroll.rect.x = psd->dirs_list.rect.x
+		+ psd->dirs_list.rect.w;
+	psd->dirs_scroll.rect.y = y;
+	if (psd->dirs_scroll.ftb->resize) {
+		(*psd->dirs_scroll.ftb->resize)(&psd->dirs_scroll, d, w,
+			cw5, rowh);
+		SDL_assert(psd->dirs_scroll.rect.x == psd->dirs_label.rect.x
+			+ psd->dirs_list.rect.w);
+		SDL_assert(psd->dirs_scroll.rect.y == y);
+	} else {
+		psd->dirs_scroll.rect.w = cw5;
+		psd->dirs_scroll.rect.h = rowh;
+	}
+
+	psd->names_list.rect.x = psd->names_label.rect.x;
+	psd->names_list.rect.y = y;
+	/* As above, need to update the matching scroll bar. */
+	if (sdlpui_get_values(&psd->names_list, d, w,
+			SDLPUI_VC_VIEW_COUNT, &old_nvis,
+			SDLPUI_VC_VIEW_START, &old_iview,
+			SDLPUI_VC_NULL) != 2) {
+		SDL_assert(0);
+	}
+	if (psd->names_list.ftb->resize) {
+		(*psd->names_list.ftb->resize)(&psd->names_list, d, w,
+			MAX(cw6, psd->names_label.rect.w - cw7), rowh);
+		SDL_assert(psd->names_list.rect.x == psd->names_label.rect.x);
+		SDL_assert(psd->names_list.rect.y == y);
+	} else {
+		psd->names_list.rect.w =
+			MAX(cw6, psd->names_label.rect.w - cw7);
+		psd->names_list.rect.h = rowh;
+	}
+	if (sdlpui_get_values(&psd->names_list, d, w,
+			SDLPUI_VC_VIEW_COUNT, &nvis,
+			SDLPUI_VC_NULL) != 1) {
+		SDL_assert(0);
+	}
+	if (nvis != old_nvis) {
+		int slider_size = (psd->n_names < nvis)
+			? ((psd->n_names > 0) ? psd->n_names - 1 : 0)
+			: ((nvis > 0) ? nvis - 1 : 0);
+
+		if (old_iview && old_iview + nvis >= psd->n_names) {
+			int new_iview = (psd->n_names > nvis) ?
+				psd->n_names - nvis : 0;
+
+			if (sdlpui_set_values(&psd->names_list, d, w, SDL_FALSE,
+					SDLPUI_ACTION_HINT_NONE,
+					SDLPUI_VC_VIEW_START, new_iview,
+					SDLPUI_VC_NULL)) {
+				SDL_assert(0);
+			}
+			if (sdlpui_set_values(&psd->names_scroll, d, w,
+					SDL_FALSE, SDLPUI_ACTION_HINT_NONE,
+					SDLPUI_VC_SLIDER_SIZE, slider_size,
+					SDLPUI_VC_VALUE, new_iview,
+					SDLPUI_VC_NULL)) {
+				SDL_assert(0);
+			}
+		} else if (sdlpui_set_values(&psd->names_scroll, d, w,
+				SDL_FALSE, SDLPUI_ACTION_HINT_NONE,
+				SDLPUI_VC_SLIDER_SIZE, slider_size,
+				SDLPUI_VC_NULL)) {
+			SDL_assert(0);
+		}
+	}
+
+	psd->names_scroll.rect.x = psd->names_list.rect.x
+		+ psd->names_list.rect.w;
+	psd->names_scroll.rect.y = y;
+	if (psd->names_scroll.ftb->resize) {
+		(*psd->names_scroll.ftb->resize)(&psd->names_scroll, d, w,
+			cw7, rowh);
+		SDL_assert(psd->names_scroll.rect.x == psd->names_label.rect.x
+			+ psd->names_list.rect.w);
+		SDL_assert(psd->names_scroll.rect.y == y);
+	} else {
+		psd->names_scroll.rect.w = cw7;
+		psd->names_scroll.rect.h = rowh;
+	}
+
+	y += rowh;
+	if (psd->panel) {
+		int pw, ph;
+
+		(*psd->panel->ftb->query_natural_size)(psd->panel, d, w,
+			&pw, &ph);
+		psd->panel->rect.x = 0;
+		psd->panel->rect.y = y;
+		if (psd->panel->ftb->resize) {
+			(*psd->panel->ftb->resize)(psd->panel, d, w,
+				width, ph);
+			SDL_assert(psd->panel->rect.x == 0);
+			SDL_assert(psd->panel->rect.y == y);
+		} else {
+			psd->panel->rect.w = width;
+			psd->panel->rect.h = ph;
+		}
+		y += ph;
+	}
+
+	(*psd->ok_button.ftb->query_natural_size)(&psd->ok_button,
+		d, w, &cw1, &ch1);
+	(*psd->cancel_button.ftb->query_natural_size)(&psd->cancel_button,
+		d, w, &cw2, &ch2);
+	(*psd->refresh_button.ftb->query_natural_size)(&psd->refresh_button,
+		d, w, &cw3, &ch3);
+	rowh = MAX(ch1, MAX(ch2, ch3));
+	x = (width - (cw1 + cw2 + cw3 + 2 * FILE_SINGLE_HOR_SPACE)) / 2;
+	y = height - rowh;
+	psd->ok_button.rect.x = x;
+	psd->ok_button.rect.y = y;
+	if (psd->ok_button.ftb->resize) {
+		(*psd->ok_button.ftb->resize)(&psd->ok_button, d, w, cw1, rowh);
+		SDL_assert(psd->ok_button.rect.x == x);
+		SDL_assert(psd->ok_button.rect.y == y);
+	} else {
+		psd->ok_button.rect.w = cw1;
+		psd->ok_button.rect.h = rowh;
+	}
+	x += cw1 + FILE_SINGLE_HOR_SPACE;
+	psd->cancel_button.rect.x = x;
+	psd->cancel_button.rect.y = y;
+	if (psd->cancel_button.ftb->resize) {
+		(*psd->cancel_button.ftb->resize)(&psd->cancel_button, d, w,
+			cw2, rowh);
+		SDL_assert(psd->cancel_button.rect.x == x);
+		SDL_assert(psd->cancel_button.rect.y == y);
+	} else {
+		psd->cancel_button.rect.w = cw2;
+		psd->cancel_button.rect.h = rowh;
+	}
+	x += cw2 + FILE_SINGLE_HOR_SPACE;
+	psd->refresh_button.rect.x = x;
+	psd->refresh_button.rect.y = y;
+	if (psd->refresh_button.ftb->resize) {
+		(*psd->refresh_button.ftb->resize)(&psd->refresh_button, d, w,
+			cw3, rowh);
+		SDL_assert(psd->refresh_button.rect.x == x);
+		SDL_assert(psd->refresh_button.rect.y == y);
+	} else {
+		psd->refresh_button.rect.w = cw3;
+		psd->refresh_button.rect.h = rowh;
+	}
+
+	d->rect.w = width;
+	d->rect.h = height;
+}
+
+static Uint32 reassign_ids_file_single(struct sdlpui_dialog *d, Uint32 start)
+{
+	struct my_file_single_dialog *psd;
+	Uint32 next = start;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+
+	if (psd->panel) {
+		Uint32 count = (*psd->panel->ftb->reassign_ids)(psd->panel,
+			start);
+
+		if (!count) {
+			return 0;
+		}
+		SDL_assert(count <= SDL_MAX_UINT32 - start);
+		next += count;
+	}
+	if (next > SDL_MAX_UINT32 - 11) {
+		return 0;
+	}
+	d->id = next++;
+	psd->names_list.id = next++;
+	psd->names_scroll.id = next++;
+	psd->names_label.id = next++;
+	psd->dirs_list.id = next++;
+	psd->dirs_scroll.id = next++;
+	psd->dirs_label.id = next++;
+	psd->up_button.id = next++;
+	psd->ok_button.id = next++;
+	psd->cancel_button.id = next++;
+	psd->refresh_button.id = next++;
+	return next - start;
+}
+
+static void cleanup_file_single(struct sdlpui_dialog *d)
+{
+	struct my_file_single_dialog *psd;
+	int i;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	d->ftb = NULL;
+	d->priv = NULL;
+	d->type_code = 0;
+
+	if (psd->panel && psd->panel->ftb->cleanup) {
+		(*psd->panel->ftb->cleanup)(psd->panel);
+		SDL_free(psd->panel);
+	}
+	if (psd->names_list.ftb->cleanup) {
+		(*psd->names_list.ftb->cleanup)(&psd->names_list);
+	}
+	if (psd->names_scroll.ftb->cleanup) {
+		(*psd->names_scroll.ftb->cleanup)(&psd->names_scroll);
+	}
+	if (psd->names_label.ftb->cleanup) {
+		(*psd->names_label.ftb->cleanup)(&psd->names_label);
+	}
+	if (psd->dirs_list.ftb->cleanup) {
+		(*psd->dirs_list.ftb->cleanup)(&psd->dirs_list);
+	}
+	if (psd->dirs_scroll.ftb->cleanup) {
+		(*psd->dirs_scroll.ftb->cleanup)(&psd->dirs_scroll);
+	}
+	if (psd->dirs_label.ftb->cleanup) {
+		(*psd->dirs_label.ftb->cleanup)(&psd->dirs_label);
+	}
+	if (psd->up_button.ftb->cleanup) {
+		(*psd->up_button.ftb->cleanup)(&psd->up_button);
+	}
+	if (psd->ok_button.ftb->cleanup) {
+		(*psd->ok_button.ftb->cleanup)(&psd->ok_button);
+	}
+	if (psd->cancel_button.ftb->cleanup) {
+		(*psd->cancel_button.ftb->cleanup)(&psd->cancel_button);
+	}
+	if (psd->refresh_button.ftb->cleanup) {
+		(*psd->refresh_button.ftb->cleanup)(&psd->refresh_button);
+	}
+
+	if (psd->names) {
+		for (i = 0; i < psd->n_names; ++i) {
+			SDL_free(psd->names[i]);
+		}
+		SDL_free(psd->names);
+	}
+	if (psd->dirs) {
+		for (i = 0; i < psd->n_dirs; ++i) {
+			SDL_free(psd->dirs[i]);
+		}
+		SDL_free(psd->dirs);
+	}
+	if (psd->fallback) {
+		SDL_free(psd->fallback);
+	}
+	if (psd->cur) {
+		SDL_free(psd->cur);
+	}
+	SDL_free(psd);
+}
+
+static void render_file_single_name(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_Renderer *r, const SDL_Rect* dst_rect, int ind,
+		SDL_bool selected, void *closure)
+{
+	struct my_file_single_dialog *psd = closure;
+	const SDL_Color *color = sdlpui_get_color(w, SDLPUI_COLOR_DIALOG_FG);
+	TTF_Font *font = sdlpui_get_ttf(w);
+	SDL_Rect modified_dst;
+	int width, height;
+
+	SDL_assert(psd->n_names >= 0);
+	if (!psd->n_names) {
+		return;
+	}
+	SDL_assert(ind >= 0 && ind < psd->n_names);
+	SDL_SetRenderDrawColor(r, color->r, color->g, color->b, color->a);
+	if (selected) {
+		/* Draw in reversed colors. */
+		SDL_RenderFillRect(r, dst_rect);
+		color = sdlpui_get_color(w, SDLPUI_COLOR_DIALOG_BG);
+		SDL_SetRenderDrawColor(r, color->r, color->g, color->b,
+			color->a);
+	}
+	sdlpui_get_utf8_metrics(font, psd->names[ind], &width, &height);
+	/*
+	 * Leave blank space to the left and bottom, if the name is smaller
+	 * than the space allocated for it in the control.
+	 */
+	modified_dst.x = dst_rect->x;
+	modified_dst.y = dst_rect->y;
+	modified_dst.w = (width < dst_rect->w) ? width : dst_rect->w;
+	modified_dst.h = (height < dst_rect->h) ? height : dst_rect->h;
+	sdlpui_render_utf8_line(r, font, color, &modified_dst, psd->names[ind]);
+}
+
+static void select_file_single_name(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		enum sdlpui_action_hint hint, int ind, void *closure)
+{
+	struct my_file_single_dialog *psd = closure;
+
+	(void)hint;
+	SDL_assert(ind == -1 || (ind >= 0 && ind < psd->n_names));
+	if (psd->select_callback) {
+		(*psd->select_callback)(d, w, ind, psd->select_closure);
+	}
+}
+
+static void change_view_file_single_name(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		enum sdlpui_action_hint hint, int ind, void *closure)
+{
+	struct my_file_single_dialog *psd = closure;
+
+	(void)hint;
+	if (sdlpui_set_values(&psd->names_scroll, d, w, SDL_FALSE,
+			SDLPUI_ACTION_HINT_NONE,
+			SDLPUI_VC_VALUE, ind, SDLPUI_VC_NULL)) {
+		SDL_assert(0);
+	}
+}
+
+
+static void scroll_file_single_files(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		enum sdlpui_action_hint hint, int ind)
+{
+	struct my_file_single_dialog *psd;
+
+	(void)hint;
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	if (sdlpui_set_values(&psd->names_list, d, w, SDL_FALSE,
+			SDLPUI_ACTION_HINT_NONE,
+			SDLPUI_VC_VIEW_START, ind,
+			SDLPUI_VC_NULL)) {
+		SDL_assert(0);
+	}
+}
+
+static void render_file_single_dir(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_Renderer *r, const SDL_Rect* dst_rect, int ind,
+		SDL_bool selected, void *closure)
+{
+	struct my_file_single_dialog *psd = closure;
+	const SDL_Color *color = sdlpui_get_color(w, SDLPUI_COLOR_DIALOG_FG);
+	TTF_Font *font = sdlpui_get_ttf(w);
+	SDL_Rect modified_dst;
+	int width, height;
+
+	SDL_assert(psd->n_dirs >= 0);
+	if (!psd->n_dirs) {
+		return;
+	}
+	SDL_assert(ind >= 0 && ind < psd->n_dirs);
+	if (selected) {
+		/* Draw in reversed colors. */
+		SDL_RenderFillRect(r, dst_rect);
+		color = sdlpui_get_color(w, SDLPUI_COLOR_DIALOG_BG);
+		SDL_SetRenderDrawColor(r, color->r, color->g, color->b,
+			color->a);
+	}
+	sdlpui_get_utf8_metrics(font, psd->dirs[ind], &width, &height);
+	/*
+	 * Leave blank space to the left and bottom, if the name is smaller
+	 * than the space allocated for it in the control.
+	 */
+	modified_dst.x = dst_rect->x;
+	modified_dst.y = dst_rect->y;
+	modified_dst.w = (width < dst_rect->w) ? width : dst_rect->w;
+	modified_dst.h = (height < dst_rect->h) ? height : dst_rect->h;
+	sdlpui_render_utf8_line(r, font, color, &modified_dst, psd->dirs[ind]);
+}
+
+static int cmp_name(const void *f1, const void *f2)
+{
+	const char *name1 = *(const char**)f1;
+	const char *name2 = *(const char**)f2;
+
+	return SDL_strcmp(name1, name2);
+}
+
+static void populate_file_single_lists(struct my_file_single_dialog *psd)
+{
+	char file_part[1024], full_path[1024];
+	ang_dir *dir;
+	int i;
+
+	/* Clear the old entries in the lists. */
+	SDL_assert(psd->n_names <= psd->max_names
+		&& (psd->names || psd->n_names == 0));
+	for (i = 0; i < psd->n_names; ++i) {
+		if (psd->names[i]) {
+			SDL_free(psd->names[i]);
+			psd->names[i] = NULL;
+		}
+	}
+	psd->n_names = 0;
+	SDL_assert(psd->n_dirs <= psd->max_dirs
+		&& (psd->dirs || psd->n_dirs == 0));
+	for (i = 0; i < psd->n_dirs; ++i) {
+		if (psd->dirs[i]) {
+			SDL_free(psd->dirs[i]);
+			psd->dirs[i] = NULL;
+		}
+	}
+	psd->n_dirs = 0;
+
+	/* Build up the lists of directories and files present. */
+	SDL_assert(psd->cur);
+	dir = my_dopen(psd->cur);
+	if (!dir) {
+		/* Try the fallback directory instead. */
+		char *normalized;
+		size_t sz1;
+		int nres;
+
+		if (!psd->fallback) {
+			quit_fmt("could not read the directory %s", psd->cur);
+		}
+		/*
+		 * Normalize the path (make it absolute with no relative parts
+		 * and no redundant path separators).  That simplifies how the
+		 * directory browser works up the directory tree.
+		 */
+		sz1 = 1024;
+		normalized = SDL_malloc(sz1);
+		if (!normalized) {
+			SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"out of memory in "
+				"populate_file_single_lists()");
+			sdlpui_force_quit();
+		}
+		nres = path_normalize(normalized, sz1, psd->fallback, true,
+			&psd->l_curr, &psd->l_root);
+		if (nres == 1) {
+			/* Try again with a buffer that should hold it. */
+			SDL_assert(psd->l_curr > sz1);
+			normalized = SDL_realloc(normalized, psd->l_curr);
+			if (!normalized) {
+				SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+					"out of memory in "
+					"populate_file_single_lists()");
+					sdlpui_force_quit();
+				sdlpui_force_quit();
+			}
+			nres = path_normalize(normalized, psd->l_curr,
+				psd->fallback, true, NULL, &psd->l_root);
+		}
+		if (nres != 0) {
+			/* Could not normalize it. */
+			SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"could not normalize %s", psd->fallback);
+			sdlpui_force_quit();
+		}
+		/* Do not count trailing null. */
+		--psd->l_curr;
+		if (SDL_strcmp(psd->cur, normalized) == 0) {
+			/*
+			 * The fallback directory is the same as what failed
+			 * so give up.
+			 */
+			SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"could not read the directory %s",
+				psd->fallback);
+			sdlpui_force_quit();
+		}
+		dir = my_dopen(psd->fallback);
+		if (dir == NULL) {
+			SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"could not read the directory %s and %s",
+				psd->cur, psd->fallback);
+			sdlpui_force_quit();
+		}
+		SDL_free(psd->cur);
+		psd->cur = normalized;
+	}
+	alter_ang_dir_only_files(dir, false);
+	while (my_dread(dir, file_part, sizeof(file_part))) {
+		path_build(full_path, sizeof(full_path), psd->cur, file_part);
+		if (dir_exists(full_path)) {
+			/*
+			 * It is a directory.  If it is readable and not "."
+			 * nor "..", put it in the directory list.
+			 */
+			if (!streq(file_part, ".") && !streq(file_part, "..")) {
+				ang_dir *dir2 = my_dopen(full_path);
+
+				if (dir2) {
+					my_dclose(dir2);
+					if (psd->n_dirs == psd->max_dirs) {
+						if (psd->max_dirs > INT_MAX / 2
+								|| (size_t)psd->max_dirs
+								> SIZE_MAX
+								/ (2 * sizeof(char*))) {
+							/*
+							 * There are too many
+							 * entries to represent
+							 * in memory.
+							 */
+							continue;
+						}
+						psd->max_dirs = (psd->max_dirs) ?
+							2 * psd->max_dirs : 16;
+						psd->dirs =
+							SDL_realloc(psd->dirs,
+							psd->max_dirs
+							* sizeof(char*));
+						if (!psd->dirs) {
+							SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+								"out of memory in "
+								"populate_file_single_lists()");
+							sdlpui_force_quit();
+						}
+					}
+					psd->dirs[psd->n_dirs] =
+						SDL_strdup(file_part);
+					if (!psd->dirs[psd->n_dirs]) {
+						SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+							"out of memory in "
+							"populate_file_single_lists()");
+						sdlpui_force_quit();
+					}
+					++psd->n_dirs;
+				}
+			}
+		} else if (!psd->filter_callback
+				|| (*psd->filter_callback)(full_path,
+				psd->filter_closure)) {
+			/* Put it in the file list. */
+			if (psd->n_names == psd->max_names) {
+				if (psd->max_names > INT_MAX / 2
+						|| (size_t)psd->max_names
+						> SIZE_MAX
+						/ (2 * sizeof(char*))) {
+					/*
+					 * There are to many entries to
+					 * represent in memory.
+					 */
+					continue;
+				}
+				psd->max_names = (psd->max_names) ?
+					2 * psd->max_names : 16;
+				psd->names = SDL_realloc(psd->names,
+					psd->max_names * sizeof(char*));
+				if (!psd->names) {
+					SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+						"out of memory in "
+						"populate_file_single_lists()");
+					sdlpui_force_quit();
+				}
+			}
+			psd->names[psd->n_names] = SDL_strdup(file_part);
+			if (!psd->names[psd->n_names]) {
+				SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+					"out of memory in "
+					"populate_file_single_lists()");
+				sdlpui_force_quit();
+			}
+			++psd->n_names;
+		}
+	}
+	my_dclose(dir);
+
+	/*
+	 * Sort the entries.  Use alphabetical sort for both (for the files,
+	 * might want to change that and sort like sort_cb_font_info() does).
+	 */
+	if (psd->n_dirs > 0) {
+		sort(psd->dirs, (size_t)psd->n_dirs, sizeof(psd->dirs[0]),
+			cmp_name);
+	}
+	if (psd->n_names > 0) {
+		sort(psd->names, (size_t)psd->n_names, sizeof(psd->names[0]),
+			cmp_name);
+	}
+
+}
+
+static void refresh_helper_file_single(struct sdlpui_dialog *d,
+		struct sdlpui_window *w, int directory_changed)
+{
+	struct my_file_single_dialog *psd;
+	char *oldcur = NULL;
+	int isel, iview, nvis_file, nvis_dir;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+
+	/*
+	 * Remember the currently selected file so, if it is still present,
+	 * it can be used as the current selection.  Also get the number of
+	 * possible visible elements for both the file and directory lists.
+	 */
+	if (sdlpui_get_values(&psd->names_list, d, w,
+			SDLPUI_VC_SELECTION, &isel,
+			SDLPUI_VC_VIEW_COUNT, &nvis_file,
+			SDLPUI_VC_NULL) != 2) {
+		SDL_assert(0);
+	}
+	if (sdlpui_get_values(&psd->dirs_list, d, w,
+			SDLPUI_VC_VIEW_COUNT, &nvis_dir,
+			SDLPUI_VC_NULL) != 1) {
+		SDL_assert(0);
+	}
+	if (isel != -1 && !directory_changed) {
+		SDL_assert(psd->names && isel >= 0 && isel < psd->n_names);
+		oldcur = psd->names[isel];
+		psd->names[isel] = NULL;
+	}
+
+	populate_file_single_lists(psd);
+
+	/* Update what's shown. */
+	(void)sdlpui_set_disabled(&psd->dirs_scroll, d, w, !psd->n_dirs);
+	if (sdlpui_set_values(&psd->dirs_scroll, d, w, SDL_FALSE,
+			SDLPUI_ACTION_HINT_NONE,
+			SDLPUI_VC_MAXIMUM, (psd->n_dirs) ? psd->n_dirs - 1 : 0,
+			SDLPUI_VC_SLIDER_SIZE, (nvis_dir <= psd->n_dirs)
+				? ((nvis_dir > 0) ? nvis_dir - 1 : 0)
+				: ((psd->n_dirs > 0) ? psd->n_dirs - 1 : 0),
+			SDLPUI_VC_VALUE, 0,
+			SDLPUI_VC_NULL)) {
+		SDL_assert(0);
+	}
+	(void)sdlpui_set_disabled(&psd->dirs_list, d, w, !psd->n_dirs);
+	if (sdlpui_set_values(&psd->dirs_list, d, w, SDL_FALSE,
+			SDLPUI_ACTION_HINT_NONE,
+			SDLPUI_VC_COUNT, psd->n_dirs,
+			SDLPUI_VC_VIEW_START, 0,
+			SDLPUI_VC_SELECTION, -1,
+			SDLPUI_VC_NULL)) {
+		SDL_assert(0);
+	}
+	(void)sdlpui_set_disabled(&psd->up_button, d, w,
+		psd->l_curr <= psd->l_root);
+	isel = -1;
+	iview = 0;
+	if (oldcur) {
+		int i = 0;
+
+		while (1) {
+			if (i == psd->n_names) {
+				/* Did not find the old selection. */
+				break;
+			}
+			if (streq(psd->names[i], oldcur)) {
+				/*
+				 * Found the old selection.  Remember it and
+				 * make sure it is in the current viewport.
+				 */
+				isel = i;
+				if (i > psd->n_names - nvis_file) {
+					iview = (psd->n_names > nvis_file) ?
+						psd->n_names - nvis_file : 0;
+				} else {
+					iview = (nvis_file > 0) ?
+						(i / nvis_file) * nvis_file : i;
+				}
+				break;
+			}
+			++i;
+		}
+		SDL_free(oldcur);
+	}
+	(void)sdlpui_set_disabled(&psd->names_scroll, d, w, !psd->n_names);
+	if (sdlpui_set_values(&psd->names_scroll, d, w, SDL_FALSE,
+			SDLPUI_ACTION_HINT_NONE,
+			SDLPUI_VC_MAXIMUM, (psd->n_names) ? psd->n_names - 1: 0,
+			SDLPUI_VC_SLIDER_SIZE, (nvis_file <= psd->n_names)
+				? ((nvis_file > 0) ? nvis_file - 1 : 0)
+				: ((psd->n_names > 0) ? psd->n_names - 1 : 0),
+			SDLPUI_VC_VALUE, iview,
+			SDLPUI_VC_NULL)) {
+		SDL_assert(0);
+	}
+	(void)sdlpui_set_disabled(&psd->names_list, d, w, !psd->n_names);
+	if (sdlpui_set_values(&psd->names_list, d, w, SDL_FALSE,
+			SDLPUI_ACTION_HINT_NONE,
+			SDLPUI_VC_COUNT, psd->n_names,
+			SDLPUI_VC_SELECTION, isel,
+			SDLPUI_VC_VIEW_START, iview,
+			SDLPUI_VC_NULL)) {
+		SDL_assert(0);
+	}
+	sdlpui_dialog_mark_for_redraw(d, w);
+}
+
+static void select_file_single_dir(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		enum sdlpui_action_hint hint, int ind, void *closure)
+{
+	struct my_file_single_dialog *psd = closure;
+
+	(void)hint;
+	SDL_assert(ind == -1 || (ind >= 0 && ind < psd->n_dirs));
+	if (ind != -1) {
+		size_t sz = psd->l_curr + strlen(psd->dirs[ind]) + 1;
+		char *new_cur = SDL_malloc(sz + 1);
+
+		if (!new_cur) {
+			SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"out of memory in select_file_single_dir()");
+			sdlpui_force_quit();
+		}
+		strnfmt(new_cur, sz + 1, "%s%s%c", psd->cur, psd->dirs[ind],
+			PATH_SEPC);
+		SDL_free(psd->cur);
+		psd->cur = new_cur;
+		psd->l_curr = sz;
+		refresh_helper_file_single(d, w, 1);
+	}
+}
+
+static void change_view_file_single_dir(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		enum sdlpui_action_hint hint, int ind, void *closure)
+{
+	struct my_file_single_dialog *psd = closure;
+
+	(void)hint;
+	if (sdlpui_set_values(&psd->dirs_scroll, d, w, SDL_FALSE,
+			SDLPUI_ACTION_HINT_NONE,
+			SDLPUI_VC_VALUE, ind, SDLPUI_VC_NULL)) {
+		SDL_assert(0);
+	}
+}
+
+
+static void scroll_file_single_dirs(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		enum sdlpui_action_hint hint, int ind)
+{
+	struct my_file_single_dialog *psd;
+
+	(void)hint;
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	if (sdlpui_set_values(&psd->dirs_list, d, w, SDL_FALSE,
+			SDLPUI_ACTION_HINT_NONE,
+			SDLPUI_VC_VIEW_START, ind,
+			SDLPUI_VC_NULL)) {
+		SDL_assert(0);
+	}
+}
+
+static void up_file_single(struct sdlpui_control *c, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, enum sdlpui_action_hint hint)
+{
+	struct my_file_single_dialog *psd;
+
+	(void)hint;
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	SDL_assert(psd->l_curr >= 1 && psd->cur[psd->l_curr - 1] == PATH_SEPC);
+	if (psd->l_curr <= psd->l_root) {
+		/* Cannot go up any further. */
+		return;
+	}
+
+	/* Forget the current selection. */
+	if (sdlpui_set_values(&psd->names_list, d, w, SDL_FALSE,
+			SDLPUI_ACTION_HINT_NONE,
+			SDLPUI_VC_SELECTION, -1,
+			SDLPUI_VC_NULL)) {
+		SDL_assert(0);
+	}
+	if (psd->select_callback) {
+		(*psd->select_callback)(d, w, -1, psd->select_closure);
+	}
+
+	/*
+	 * Set up the path to the new directory.  First strip off the trailing
+	 * path separator.
+	 */
+	psd->cur[psd->l_curr - 1] = '\0';
+	/*
+	 * Then drop the last path component, leaving a trailing path separator.
+	 */
+	psd->l_curr = path_filename_index(psd->cur);
+	assert(psd->l_curr >= psd->l_root);
+	psd->cur[psd->l_curr] = '\0';
+
+	/* Refresh the lists of files and directories. */
+	refresh_helper_file_single(d, w, 1);
+}
+
+static void ok_file_single(struct sdlpui_control *c, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, enum sdlpui_action_hint hint)
+{
+	struct my_file_single_dialog *psd;
+
+	(void)hint;
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	if (psd->dismiss_callback) {
+		int isel;
+
+		if (sdlpui_get_values(&psd->names_list, d, w,
+				SDLPUI_VC_SELECTION, &isel,
+				SDLPUI_VC_NULL) != 1) {
+			SDL_assert(0);
+		}
+		(*psd->dismiss_callback)(d, w, isel, psd->dismiss_closure);
+	}
+	sdlpui_popdown_dialog(d, w, SDL_TRUE, SDL_FALSE, SDL_FALSE);
+}
+
+static void cancel_file_single(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		enum sdlpui_action_hint hint)
+{
+	struct my_file_single_dialog *psd;
+
+	(void)hint;
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	if (psd->dismiss_callback) {
+		(*psd->dismiss_callback)(d, w, -1, psd->dismiss_closure);
+	}
+	sdlpui_popdown_dialog(d, w, SDL_TRUE, SDL_FALSE, SDL_FALSE);
+}
+
+static void refresh_file_single(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		enum sdlpui_action_hint hint)
+
+{
+	(void)c;
+	(void)hint;
+	refresh_helper_file_single(d, w, 0);
+}
+
+static struct sdlpui_dialog *my_create_file_single_dialog(
+		struct sdlpui_window *w,
+		const char *starting_directory,
+		const char *fallback_directory,
+		const char *names_label,
+		const char *dirs_label,
+		struct sdlpui_panel* panel,
+		int list_height,
+		void (*pop_callback)(struct sdlpui_dialog *d,
+			struct sdlpui_window *w, SDL_bool up),
+		SDL_bool (*filter_callback)(const char*, void*),
+		void *filter_closure,
+		void (*select_callback)(struct sdlpui_dialog *d,
+			struct sdlpui_window *w, int, void*),
+		void *select_closure,
+		void (*dismiss_callback)(struct sdlpui_dialog *d,
+			struct sdlpui_window *w, int, void*),
+		void *dismiss_closure,
+		int tag)
+{
+	static const struct sdlpui_dialog_funcs file_single_funcs = {
+		sdlpui_dialog_handle_key,
+		sdlpui_dialog_handle_textin,
+		sdlpui_dialog_handle_textedit,
+		sdlpui_dialog_handle_mouseclick,
+		sdlpui_dialog_handle_mousemove,
+		sdlpui_dialog_handle_mousewheel,
+		sdlpui_dialog_handle_loses_mouse,
+		sdlpui_dialog_handle_loses_key,
+		sdlpui_dialog_handle_window_loses_mouse,
+		sdlpui_dialog_handle_window_loses_key,
+		render_file_single,
+		NULL,
+		goto_file_single_first_control,
+		step_file_single_control,
+		find_file_single_control_containing,
+		NULL,
+		NULL,
+		NULL,
+		NULL,
+		NULL,
+		NULL,
+		resize_file_single,
+		query_file_single_natural_size,
+		NULL,
+		reassign_ids_file_single,
+		cleanup_file_single
+	};
+	struct sdlpui_dialog *result;
+	struct my_file_single_dialog *psd;
+	TTF_Font *font = sdlpui_get_ttf(w);
+	char *dummy;
+	size_t sz1 = 1024;
+	Uint32 id = sdlpui_reserve_id();
+	int nres, swd, swn, sh;
+
+	if (!id) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"could not acquire dialog ID in "
+			"my_create_file_single_dialog()");
+		sdlpui_force_quit();
+	}
+	result = SDL_malloc(sizeof(*result));
+	psd = SDL_malloc(sizeof(*psd));
+	if (!result || !psd) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"out of memory in my_create_file_single_dialog()");
+		sdlpui_force_quit();
+	}
+	psd->cur = SDL_malloc(sz1);
+	if (!psd->cur) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"out of memory in my_create_file_single_dialog()");
+		sdlpui_force_quit();
+	}
+	nres = path_normalize(psd->cur, sz1, starting_directory, true,
+		&psd->l_curr, &psd->l_root);
+	if (nres == 1) {
+		/* Try again with a buffer that should hold it. */
+		SDL_assert(psd->l_curr > sz1);
+		psd->cur = SDL_realloc(psd->cur, psd->l_curr);
+		if (!psd->cur) {
+			SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"out of memory in "
+				"my_create_file_single_dialog()");
+			sdlpui_force_quit();
+		}
+		nres = path_normalize(psd->cur, psd->l_curr, starting_directory,
+			true, NULL, &psd->l_root);
+	}
+	if (nres != 0) {
+		/* Could not normalize it. */
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"could not normalize %s", starting_directory);
+		sdlpui_force_quit();
+	}
+	/* Do not count trailing null. */
+	--psd->l_curr;
+	if (fallback_directory) {
+		psd->fallback = SDL_strdup(fallback_directory);
+		if (!psd->fallback) {
+			SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"out of memory in "
+				"my_create_file_single_dialog()");
+			sdlpui_force_quit();
+		}
+	} else {
+		psd->fallback = NULL;
+	}
+	psd->max_names = 0;
+	psd->n_names = 0;
+	psd->names = NULL;
+	psd->max_dirs = 0;
+	psd->n_dirs = 0;
+	psd->dirs = NULL;
+	psd->filter_callback = filter_callback;
+	psd->filter_closure = filter_closure;
+	psd->select_callback = select_callback;
+	psd->select_closure = select_closure;
+	psd->dismiss_callback = dismiss_callback;
+	psd->dismiss_closure = dismiss_closure;
+	psd->panel = panel;
+	populate_file_single_lists(psd);
+	dummy = SDL_malloc(MAX(FILE_SINGLE_DIR_LENGTH,
+		FILE_SINGLE_FILE_LENGTH) + 1);
+	if (!dummy) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"out of memory in my_create_file_single_dialog()");
+		sdlpui_force_quit();
+	}
+	dummy[0] = 'y';
+	(void)memset(dummy + 1, GLYPH_FOR_ADVANCE, MAX(FILE_SINGLE_DIR_LENGTH,
+		FILE_SINGLE_FILE_LENGTH) - 1);
+	dummy[FILE_SINGLE_DIR_LENGTH] = '\0';
+	sdlpui_get_utf8_metrics(font, dummy, &swd, &sh);
+	dummy[FILE_SINGLE_DIR_LENGTH] = GLYPH_FOR_ADVANCE;
+	dummy[FILE_SINGLE_FILE_LENGTH] = '\0';
+	sdlpui_get_utf8_metrics(font, dummy, &swn, &sh);
+	SDL_free(dummy);
+	sdlpui_create_scrolled_list(&psd->names_list, render_file_single_name,
+		select_file_single_name, change_view_file_single_name, psd, 0,
+		!psd->n_names, SDL_FALSE, psd->n_names, list_height,
+		sh, swn, -1);
+	sdlpui_create_scroll_bar(&psd->names_scroll, scroll_file_single_files,
+		0, SDL_FALSE, SDL_FALSE, SDL_FALSE, 0, 0,
+		(psd->n_names) ? psd->n_names - 1 : 0, 0);
+	sdlpui_create_label(&psd->names_label, names_label, SDLPUI_HOR_LEFT);
+	sdlpui_create_scrolled_list(&psd->dirs_list, render_file_single_dir,
+		select_file_single_dir, change_view_file_single_dir, psd, 0,
+		!psd->n_dirs, SDL_FALSE, psd->n_dirs, list_height, sh, swd, -1);
+	sdlpui_create_scroll_bar(&psd->dirs_scroll, scroll_file_single_dirs,
+		0, SDL_FALSE, SDL_FALSE, SDL_FALSE, 0, 0,
+		(psd->n_dirs) ? psd->n_dirs - 1 : 0, 0);
+	sdlpui_create_label(&psd->dirs_label, dirs_label, SDLPUI_HOR_LEFT);
+	sdlpui_create_push_button(&psd->up_button, "Up",
+		SDLPUI_HOR_CENTER, up_file_single, 0,
+		psd->l_curr <= psd->l_root);
+	sdlpui_create_push_button(&psd->ok_button, "  Ok  ",
+		SDLPUI_HOR_CENTER, ok_file_single, 0, SDL_FALSE);
+	sdlpui_create_push_button(&psd->cancel_button, "Cancel",
+		SDLPUI_HOR_CENTER, cancel_file_single, 0, SDL_FALSE);
+	sdlpui_create_push_button(&psd->refresh_button, "Refresh",
+		SDLPUI_HOR_CENTER, refresh_file_single, 0, SDL_FALSE);
+
+	result->ftb = &file_single_funcs;
+	result->pop_callback = pop_callback;
+	result->recreate_textures_callback = NULL;
+	result->next = NULL;
+	result->prev = NULL;
+	result->texture = NULL;
+	result->priv = psd;
+	result->id = id;
+	result->type_code = MY_DIALOG_FILE_SINGLE;
+	result->tag = tag;
+	result->pinned = SDL_FALSE;
+	result->dirty.value = SDL_TRUE;
+
+	return result;
+}
 
 /*
  * Provide the hooks needed by primitive UI toolkit for SDL2.
@@ -691,6 +2372,37 @@ void sdlpui_force_quit(void)
 }
 
 /* Functions */
+
+/**
+ * Guess whether a file represents a bitmapped font based on the file name's
+ * extension.
+ *
+ * Only include formats that are handled by FreeType (and therefore SDL_TTF).
+ */
+static bool is_bitmapped_font(const char *file_name)
+{
+	/*
+	 * Microsoft executable only containing font resources; those can
+	 * be stroked fonts, but here assume they are bitmapped as that is
+	 * most common; ignore case in the file extension as both .fon and
+	 * .FON are found
+	 */
+	if (suffix_i(file_name, ".fon")) {
+		return true;
+	}
+	/*
+	 * Portable Compiled Format (PCF) used by X11; accept either
+	 * uncompressed or gzipped compressed versions
+	 */
+	if (suffix(file_name, ".pcf.gz") || suffix(file_name, ".pcf")) {
+		return true;
+	}
+	/* Glyph Bitmap Distribution Format */
+	if (suffix(file_name, ".bdf")) {
+		return true;
+	}
+	return false;
+}
 
 static void log_window_details(int my_index, SDL_Window *w, SDL_Renderer *r)
 {
@@ -1392,13 +3104,13 @@ static void calculate_subwindow_font_size_bounds(struct subwindow *subwindow,
 
 	if (!font) {
 		assert(subwindow->font);
-		font = &subwindow->app->fonts[subwindow->font->index];
+		font = subwindow->font->info;
 	}
 
 	if (font->type != FONT_TYPE_VECTOR) {
 		*min_size = 0;
-		trial_font = make_font(subwindow->window, font->name, 0);
-		if (is_usable_font_for_subwindow(trial_font, subwindow, NULL)) {
+		trial_font = make_font(subwindow->window, font, 0);
+		if (trial_font && is_usable_font_for_subwindow(trial_font, subwindow, NULL)) {
 			*max_size = 1;
 		} else {
 			*max_size = 0;
@@ -1416,8 +3128,8 @@ static void calculate_subwindow_font_size_bounds(struct subwindow *subwindow,
 			*max_size = DEFAULT_VECTOR_FONT_SIZE;
 			return;
 		}
-		trial_font = make_font(subwindow->window, font->name, lo);
-		if (is_usable_font_for_subwindow(trial_font, subwindow, NULL)) {
+		trial_font = make_font(subwindow->window, font, lo);
+		if (trial_font && is_usable_font_for_subwindow(trial_font, subwindow, NULL)) {
 			free_font(trial_font);
 			*min_size = lo;
 			break;
@@ -1437,8 +3149,8 @@ static void calculate_subwindow_font_size_bounds(struct subwindow *subwindow,
 			return;
 		}
 		try = (lo + hi) / 2;
-		trial_font = make_font(subwindow->window, font->name, try);
-		if (is_usable_font_for_subwindow(trial_font, subwindow, NULL)) {
+		trial_font = make_font(subwindow->window, font, try);
+		if (trial_font && is_usable_font_for_subwindow(trial_font, subwindow, NULL)) {
 			lo = try;
 		} else {
 			hi = try;
@@ -2153,6 +3865,899 @@ static void show_shortcut_editor(struct sdlpui_window *w, int x, int y)
 		w->shorte->rect.h = dh;
 	}
 	sdlpui_popup_dialog(w->shorte, w, SDL_TRUE);
+}
+
+static void hide_font_browser(struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_bool up)
+{
+	if (!up) {
+		SDL_assert(w->fontd == d);
+		w->fontd = NULL;
+	}
+}
+
+static SDL_bool filter_font_file(const char *path, void *closure)
+{
+	return (is_font_file(path)) ? SDL_TRUE : SDL_FALSE;
+}
+
+static void set_font_browser_panel_no_selection(struct my_font_browser_panel *p,
+		struct sdlpui_dialog *d, struct sdlpui_window *w)
+{
+	sdlpui_set_disabled(&p->ptsz_bigdec_button, d, w, SDL_TRUE);
+	sdlpui_set_disabled(&p->ptsz_dec_button, d, w, SDL_TRUE);
+	sdlpui_change_caption(&p->ptsz_label, d, w, "");
+	sdlpui_set_disabled(&p->ptsz_inc_button, d, w, SDL_TRUE);
+	sdlpui_set_disabled(&p->ptsz_biginc_button, d, w, SDL_TRUE);
+	p->selected_file = NULL;
+	p->selected_font = NULL;
+	p->point_size = 0;
+	p->min_ptsz = 0;
+	p->max_ptsz = 0;
+	sdlpui_dialog_mark_for_redraw(d, w);
+}
+
+static void select_browsed_font_file(struct sdlpui_dialog *d,
+		struct sdlpui_window *w, int isel, void *closure)
+{
+	struct my_file_single_dialog *psd;
+	struct my_font_browser_panel *fbp;
+	struct font_info s_info;
+	size_t l_sel;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	SDL_assert(psd->panel && psd->panel->type_code == MY_FONT_BROWSER_PANEL
+		&& psd->panel->priv);
+	fbp = psd->panel->priv;
+
+	/* Clean up prior selection, if any. */
+	if (fbp->selected_file) {
+		SDL_free(fbp->selected_file);
+		TTF_CloseFont(fbp->selected_font);
+	}
+
+	if (isel < 0) {
+		if (fbp->selected_file) {
+			set_font_browser_panel_no_selection(fbp, d, w);
+		}
+		return;
+	}
+
+	SDL_assert(isel >= 0 && isel < psd->n_names);
+	l_sel = strlen(psd->cur) + strlen(psd->names[isel]) + strlen(PATH_SEP)
+		+ 1;
+	fbp->selected_file = SDL_malloc(l_sel);
+	if (!fbp->selected_file) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"out of memory in select_browsed_font_file()");
+		sdlpui_force_quit();
+	}
+	(void)path_build(fbp->selected_file, l_sel, psd->cur, psd->names[isel]);
+
+	s_info.name = fbp->selected_file;
+	s_info.index = -1;
+	if (is_bitmapped_font(fbp->selected_file)) {
+		s_info.type = FONT_TYPE_RASTER;
+		fbp->point_size = 0;
+	} else {
+		s_info.type = FONT_TYPE_VECTOR;
+		/*
+		 * If there was a previous selection and it was scalable,
+		 * use its size as the starting size.  Otherwise, either
+		 * use the size of the currently selected font for the window
+		 * or the default size.
+		 */
+		if (!fbp->point_size) {
+			fbp->point_size = (fbp->subwindow->font->info->type
+				== FONT_TYPE_VECTOR)
+				? fbp->subwindow->font->size
+				: DEFAULT_VECTOR_FONT_SIZE;
+		}
+	}
+	calculate_subwindow_font_size_bounds(fbp->subwindow, &s_info,
+		&fbp->min_ptsz, &fbp->max_ptsz);
+	if (fbp->min_ptsz == fbp->max_ptsz) {
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING,
+			"Unusable Font", "The selected font can not be used "
+			"with the subwindow at its current dimensions.",
+			w->window);
+		SDL_free(fbp->selected_file);
+		set_font_browser_panel_no_selection(fbp, d, w);
+		return;
+	}
+	if (s_info.type == FONT_TYPE_VECTOR) {
+		if (fbp->point_size < fbp->min_ptsz) {
+			fbp->point_size = fbp->min_ptsz;
+		} else if (fbp->point_size >= fbp->max_ptsz) {
+			fbp->point_size = fbp->max_ptsz - 1;
+		}
+	}
+	fbp->selected_font = TTF_OpenFont(fbp->selected_file,
+		(s_info.type == FONT_TYPE_VECTOR) ? fbp->point_size: 1);
+	if (!fbp->selected_font) {
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING,
+			"Unusable Font", "Could not open the selected font",
+			w->window);
+		SDL_free(fbp->selected_file);
+		set_font_browser_panel_no_selection(fbp, d, w);
+		return;
+	}
+	if (!TTF_FontFaceIsFixedWidth(fbp->selected_font)) {
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING,
+			"Unusable Font",
+			"The selected font is not fixed-width.", w->window);
+		TTF_CloseFont(fbp->selected_font);
+		SDL_free(fbp->selected_file);
+		set_font_browser_panel_no_selection(fbp, d, w);
+		return;
+	}
+	if (s_info.type == FONT_TYPE_VECTOR) {
+		char caption[80];
+
+		sdlpui_set_disabled(&fbp->ptsz_bigdec_button, d, w,
+			fbp->point_size <= fbp->min_ptsz);
+		sdlpui_set_disabled(&fbp->ptsz_dec_button, d, w,
+			fbp->point_size <= fbp->min_ptsz);
+		(void)strnfmt(caption, sizeof(caption), "%d pt",
+			fbp->point_size);
+		sdlpui_change_caption(&fbp->ptsz_label, d, w, caption);
+		sdlpui_set_disabled(&fbp->ptsz_inc_button, d, w,
+			fbp->point_size >= fbp->max_ptsz - 1);
+		sdlpui_set_disabled(&fbp->ptsz_biginc_button, d, w,
+			fbp->point_size >= fbp->max_ptsz - 1);
+	} else {
+		sdlpui_set_disabled(&fbp->ptsz_bigdec_button, d, w, SDL_TRUE);
+		sdlpui_set_disabled(&fbp->ptsz_dec_button, d, w, SDL_TRUE);
+		sdlpui_change_caption(&fbp->ptsz_label, d, w, "");
+		sdlpui_set_disabled(&fbp->ptsz_inc_button, d, w, SDL_TRUE);
+		sdlpui_set_disabled(&fbp->ptsz_biginc_button, d, w, SDL_TRUE);
+	}
+	sdlpui_dialog_mark_for_redraw(d, w);
+}
+
+static void dismiss_font_browser(struct sdlpui_dialog *d,
+		struct sdlpui_window *w, int isel, void *closure)
+{
+	struct my_file_single_dialog *psd;
+	struct my_font_browser_panel *fbp;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	SDL_assert(psd->panel && psd->panel->type_code == MY_FONT_BROWSER_PANEL
+		&& psd->panel->priv);
+	fbp = psd->panel->priv;
+
+	if (isel >= 0) {
+		/*
+		 * If the font browser was used as a long way to select
+		 * one of the preset fonts, use that font.  Otherwise, mark
+		 * the selected font as a custom one.
+		 */
+		struct font_info local_info, *p_info = NULL;
+		char *normalized;
+		size_t sz1, file_offset;
+		int nres;
+
+		SDL_assert(isel < psd->n_names);
+		sz1 = 1024;
+		normalized = SDL_malloc(sz1);
+		if (!normalized) {
+			SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"out of memory in dismiss_font_browser()");
+			sdlpui_force_quit();
+		}
+		nres = path_normalize(normalized, sz1, ANGBAND_DIR_FONTS, true,
+			&sz1, NULL);
+		if (nres == 1) {
+			normalized = SDL_realloc(normalized, sz1);
+			if (!normalized) {
+				SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+					"out of memory in "
+					"dismiss_font_browser()");
+				sdlpui_force_quit();
+			}
+			nres = path_normalize(normalized, sz1,
+				ANGBAND_DIR_FONTS, true, NULL, NULL);
+		}
+		if (nres == 0 && prefix(fbp->selected_file, normalized)
+				&& ((file_offset
+				= path_filename_index(fbp->selected_file))
+				== strlen(normalized))) {
+			int i;
+
+			for (i = 0; i < w->app->font_count; ++i) {
+				if (streq(fbp->selected_file + file_offset,
+						w->app->fonts[i].name)) {
+					p_info = w->app->fonts + i;
+					break;
+				}
+			}
+		}
+		SDL_free(normalized);
+		if (!p_info) {
+			local_info.name = fbp->selected_file;
+			local_info.index = -1;
+			local_info.type = (fbp->point_size)
+				? FONT_TYPE_VECTOR : FONT_TYPE_RASTER;
+			p_info = &local_info;
+		}
+		if (reload_font(fbp->subwindow, p_info, fbp->point_size)) {
+			int minw, minh;
+
+			/*
+			 * With a font change, the minimum window size can be
+			 * different.
+			 */
+			get_minimum_window_size(w, &minw, &minh);
+			SDL_SetWindowMinimumSize(w->window, minw, minh);
+		} else {
+			SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING,
+				"Unusable Font", "Could not apply the "
+				"selected font to the subwindow.", w->window);
+		}
+	}
+	/*
+	 * Remember the last directory browsed so can start the font browser
+	 * there the next time it is launched.
+	 */
+	if (w->app->last_font_dir) {
+		SDL_free(w->app->last_font_dir);
+	}
+	w->app->last_font_dir = SDL_strdup(psd->cur);
+	if (!w->app->last_font_dir) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"out of memory in dismiss_font_browser()");
+		sdlpui_force_quit();
+	}
+}
+
+static void verify_font_browser_selection(struct sdlpui_dialog *d,
+		const struct subwindow *changed_subwindow)
+{
+	struct my_file_single_dialog *psd;
+	struct my_font_browser_panel *fbp;
+	struct font_info s_info;
+
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	SDL_assert(psd->panel && psd->panel->type_code == MY_FONT_BROWSER_PANEL
+		&& psd->panel->priv);
+	fbp = psd->panel->priv;
+
+	if (!fbp->selected_file
+			|| (changed_subwindow && changed_subwindow->index
+			!= fbp->subwindow->index)) {
+		return;
+	}
+	s_info.name = fbp->selected_file;
+	s_info.index = -1;
+	s_info.type = (fbp->point_size) ? FONT_TYPE_VECTOR : FONT_TYPE_RASTER;
+	calculate_subwindow_font_size_bounds(fbp->subwindow, &s_info,
+		&fbp->min_ptsz, &fbp->max_ptsz);
+	if (fbp->min_ptsz == fbp->max_ptsz) {
+		SDL_free(fbp->selected_file);
+		TTF_CloseFont(fbp->selected_font);
+		set_font_browser_panel_no_selection(fbp, d,
+			fbp->subwindow->window);
+	} else if (fbp->point_size) {
+		char caption[80];
+
+		if (fbp->point_size < fbp->min_ptsz) {
+			fbp->point_size = fbp->min_ptsz;
+			sdlpui_set_disabled(&fbp->ptsz_bigdec_button, d,
+				fbp->subwindow->window, SDL_TRUE);
+			sdlpui_set_disabled(&fbp->ptsz_dec_button, d,
+				fbp->subwindow->window, SDL_TRUE);
+			(void)strnfmt(caption, sizeof(caption), "%d pt",
+				fbp->point_size);
+			sdlpui_change_caption(&fbp->ptsz_label, d,
+				fbp->subwindow->window, caption);
+		} else if (fbp->point_size >= fbp->max_ptsz) {
+			fbp->point_size = fbp->max_ptsz - 1;
+			sdlpui_set_disabled(&fbp->ptsz_inc_button, d,
+				fbp->subwindow->window, SDL_TRUE);
+			sdlpui_set_disabled(&fbp->ptsz_biginc_button, d,
+				fbp->subwindow->window, SDL_TRUE);
+			(void)strnfmt(caption, sizeof(caption), "%d pt",
+				fbp->point_size);
+			sdlpui_change_caption(&fbp->ptsz_label, d,
+				fbp->subwindow->window, caption);
+		}
+	}
+}
+
+static void change_browsed_font_ptsz(struct sdlpui_control *c,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		enum sdlpui_action_hint hint)
+{
+	struct my_file_single_dialog *psd;
+	struct my_font_browser_panel *fbp;
+	int new_point_size;
+
+	(void)hint;
+	SDL_assert(d->type_code == MY_DIALOG_FILE_SINGLE && d->priv);
+	psd = d->priv;
+	SDL_assert(psd->panel && psd->panel->type_code == MY_FONT_BROWSER_PANEL
+		&& psd->panel->priv);
+	fbp = psd->panel->priv;
+	SDL_assert(fbp->selected_file && fbp->selected_font
+		&& fbp->point_size >= fbp->min_ptsz
+		&& fbp->point_size < fbp->max_ptsz);
+	new_point_size = fbp->point_size + sdlpui_get_tag(c);
+	if (new_point_size < fbp->min_ptsz) {
+		new_point_size = fbp->min_ptsz;
+	} else if (new_point_size >= fbp->max_ptsz) {
+		new_point_size = fbp->max_ptsz - 1;
+	}
+	if (fbp->point_size != new_point_size) {
+		char caption[80];
+		TTF_Font *new_font;
+
+		SDL_assert(fbp->selected_file);
+		new_font = TTF_OpenFont(fbp->selected_file, new_point_size);
+		if (!new_font) {
+			SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING,
+				"Unusable Size",
+				"Could not change the size of the selected font",
+				w->window);
+			return;
+		}
+		TTF_CloseFont(fbp->selected_font);
+		fbp->selected_font = new_font;
+		if (new_point_size == fbp->min_ptsz) {
+			sdlpui_set_disabled(&fbp->ptsz_bigdec_button, d, w,
+				SDL_TRUE);
+			sdlpui_set_disabled(&fbp->ptsz_dec_button, d, w,
+				SDL_TRUE);
+		} else if (new_point_size == fbp->max_ptsz - 1) {
+			sdlpui_set_disabled(&fbp->ptsz_inc_button, d, w,
+				SDL_TRUE);
+			sdlpui_set_disabled(&fbp->ptsz_biginc_button, d, w,
+				SDL_TRUE);
+		}
+		if (fbp->point_size == fbp->min_ptsz) {
+			sdlpui_set_disabled(&fbp->ptsz_bigdec_button, d, w,
+				SDL_FALSE);
+			sdlpui_set_disabled(&fbp->ptsz_dec_button, d, w,
+				SDL_FALSE);
+		} else if (fbp->point_size == fbp->max_ptsz - 1) {
+			sdlpui_set_disabled(&fbp->ptsz_inc_button, d, w,
+				SDL_FALSE);
+			sdlpui_set_disabled(&fbp->ptsz_biginc_button, d, w,
+				SDL_FALSE);
+		}
+		(void)strnfmt(caption, sizeof(caption), "%d pt",
+			new_point_size);
+		sdlpui_change_caption(&fbp->ptsz_label, d, w, caption);
+		fbp->point_size = new_point_size;
+	}
+}
+
+static void render_font_browser_panel(struct sdlpui_panel *p,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_Renderer *r)
+{
+	struct my_font_browser_panel *fbp;
+
+	SDL_assert(p->type_code == MY_FONT_BROWSER_PANEL && p->priv);
+	fbp = p->priv;
+	if (fbp->ptsz_bigdec_button.ftb->render) {
+		(*fbp->ptsz_bigdec_button.ftb->render)(&fbp->ptsz_bigdec_button,
+			d, w, r);
+	}
+	if (fbp->ptsz_dec_button.ftb->render) {
+		(*fbp->ptsz_dec_button.ftb->render)(&fbp->ptsz_dec_button,
+			d, w, r);
+	}
+	if (fbp->ptsz_label.ftb->render) {
+		(*fbp->ptsz_label.ftb->render)(&fbp->ptsz_label, d, w, r);
+	}
+	if (fbp->ptsz_inc_button.ftb->render) {
+		(*fbp->ptsz_inc_button.ftb->render)(&fbp->ptsz_inc_button,
+			d, w, r);
+	}
+	if (fbp->ptsz_biginc_button.ftb->render) {
+		(*fbp->ptsz_biginc_button.ftb->render)(&fbp->ptsz_biginc_button,
+			d, w, r);
+	}
+	if (fbp->selected_font) {
+		/*
+		 * Include 0x07 in the preview to see what glyph is there for
+		 * the code page 437 centered dot.  Include the UTF-8 sequence,
+		 * xC2 xB7, to see what glyph is there for U+00B7, the Unicode
+		 * centered dot.  Include the UTF-8 sequences, xC3 x89
+		 * (uppercase e with acute, U+00C9) and xC3 xBB (lowercase u
+		 * with circumflex, U+00FB), since those bound the glyphs
+		 * from Unicode's Latin-1 Supplement block that Vanilla's data
+		 * files use.
+		 */
+		const char *preview_contents[5] = {
+			"abcdefghijklmnopqrst",
+			"uvwxyz1234567890-=,.",
+			"ABCDEFGHIJKLMNOPQRST",
+			"UVWXYZ!@#$%^&*()_+<>",
+			"/?;:'\"[{]}\\|`~\x07\xC2\xB7\xC3\x89\xC3\xBB  "
+		};
+		const SDL_Color *fg =
+			sdlpui_get_color(w, SDLPUI_COLOR_DIALOG_FG);
+		int lw[5], lh[5];
+		SDL_Rect rc;
+		int max_lw, preview_bottom, i;
+
+		max_lw = 0;
+		for (i = 0; i < (int)(sizeof(preview_contents)
+				/ sizeof(preview_contents[0])); ++i) {
+			sdlpui_get_utf8_metrics(fbp->selected_font,
+				preview_contents[i], lw + i, lh + i);
+			if (max_lw < lw[i]) {
+				max_lw = lw[i];
+			}
+		}
+		if (max_lw > d->rect.w - SDLPUI_DEFAULT_CTRL_BORDER * 2) {
+			/* Does not fit horizontally.  Clip. */
+			rc.x = SDLPUI_DEFAULT_CTRL_BORDER;
+			rc.w = d->rect.w - 2 * SDLPUI_DEFAULT_CTRL_BORDER;
+		} else {
+			rc.x = (d->rect.w - max_lw) / 2;
+			rc.w = max_lw;
+		}
+		rc.y = fbp->ptsz_bigdec_button.rect.y
+			+ fbp->ptsz_bigdec_button.rect.h
+			+ SDLPUI_DEFAULT_CTRL_BORDER;
+		if (!d->texture) {
+			/*
+			 * Rendering directly to window's backing buffer.
+			 * Use its coordinates.
+			 */
+			rc.x += d->rect.x;
+			rc.y += d->rect.y;
+		}
+		preview_bottom = rc.y + FONT_BROWSER_PREVIEW_HEIGHT;
+		for (i = 0; i < (int)(sizeof(preview_contents)
+				/ sizeof(preview_contents[0])); ++i) {
+			if (rc.y + lh[i] > preview_bottom) {
+				rc.h = preview_bottom - rc.y;
+			} else {
+				rc.h = lh[i];
+			}
+			sdlpui_render_utf8_line(r, fbp->selected_font,
+				fg, &rc, preview_contents[i]);
+			rc.y += lh[i];
+			if (rc.y >= preview_bottom) {
+				break;
+			}
+		}
+	}
+}
+
+static struct sdlpui_control *goto_font_browser_panel_first_control(
+		struct sdlpui_panel *p, struct sdlpui_dialog *d,
+		struct sdlpui_window *w)
+{
+	struct my_font_browser_panel *fbp;
+
+	SDL_assert(p->type_code == MY_FONT_BROWSER_PANEL && p->priv);
+	fbp = p->priv;
+	return (fbp->point_size && fbp->min_ptsz < fbp->max_ptsz - 1)
+		? ((fbp->point_size > fbp->min_ptsz)
+		? &fbp->ptsz_bigdec_button : &fbp->ptsz_inc_button)
+		: NULL;
+}
+
+static struct sdlpui_control *goto_font_browser_panel_last_control(
+		struct sdlpui_panel *p, struct sdlpui_dialog *d,
+		struct sdlpui_window *w)
+{
+	struct my_font_browser_panel *fbp;
+
+	SDL_assert(p->type_code == MY_FONT_BROWSER_PANEL && p->priv);
+	fbp = p->priv;
+	return (fbp->point_size && fbp->min_ptsz < fbp->max_ptsz - 1)
+		? ((fbp->point_size < fbp->max_ptsz - 1)
+		? &fbp->ptsz_biginc_button : &fbp->ptsz_dec_button)
+		: NULL;
+}
+
+static struct sdlpui_control *step_font_browser_panel_control(
+		struct sdlpui_panel *p, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, struct sdlpui_control *c,
+		SDL_bool forward)
+{
+	struct my_font_browser_panel *fbp;
+
+	SDL_assert(p->type_code == MY_FONT_BROWSER_PANEL && p->priv);
+	fbp = p->priv;
+	if (!fbp->point_size || fbp->min_ptsz == fbp->max_ptsz - 1) {
+		return NULL;
+	}
+	if (c->id == fbp->ptsz_bigdec_button.id) {
+		if (forward) {
+			return (fbp->point_size > fbp->min_ptsz)
+				? &fbp->ptsz_dec_button : &fbp->ptsz_inc_button;
+		}
+		return NULL;
+	} else if (c->id == fbp->ptsz_dec_button.id) {
+		if (forward) {
+			return (fbp->point_size < fbp->max_ptsz - 1)
+				? &fbp->ptsz_inc_button : NULL;
+		}
+		return (fbp->point_size > fbp->min_ptsz)
+			? &fbp->ptsz_bigdec_button : NULL;
+	} else if (c->id == fbp->ptsz_inc_button.id) {
+		if (forward) {
+			return (fbp->point_size < fbp->max_ptsz - 1)
+				? &fbp->ptsz_biginc_button : NULL;
+		}
+		return (fbp->point_size > fbp->min_ptsz)
+			? &fbp->ptsz_dec_button : NULL;
+	} else {
+		SDL_assert(c->id == fbp->ptsz_biginc_button.id);
+		if (forward) {
+			return NULL;
+		}
+		return (fbp->point_size < fbp->max_ptsz - 1)
+			? &fbp->ptsz_inc_button : &fbp->ptsz_dec_button;
+	}
+}
+
+static struct sdlpui_control *find_font_browser_panel_control(
+		struct sdlpui_panel *p, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, Sint32 x, Sint32 y, int *comp_ind)
+{
+	struct my_font_browser_panel *fbp;
+
+	*comp_ind = 0;
+	SDL_assert(p->type_code == MY_FONT_BROWSER_PANEL && p->priv);
+	fbp = p->priv;
+	if (!fbp->point_size || fbp->min_ptsz == fbp->max_ptsz - 1) {
+		return NULL;
+	}
+	/* Make the coordinates relative to the dialog. */
+	x -= d->rect.x;
+	y -= d->rect.y;
+	if (y < fbp->ptsz_bigdec_button.rect.y
+			|| y >= fbp->ptsz_bigdec_button.rect.y
+			+ fbp->ptsz_bigdec_button.rect.h
+			|| x < fbp->ptsz_bigdec_button.rect.x
+			|| x >= fbp->ptsz_biginc_button.rect.x
+			+ fbp->ptsz_biginc_button.rect.w) {
+		return NULL;
+	}
+	if (x < fbp->ptsz_dec_button.rect.x
+			+ fbp->ptsz_dec_button.rect.w) {
+		if (fbp->point_size <= fbp->min_ptsz) {
+			return NULL;
+		}
+		if (x >= fbp->ptsz_dec_button.rect.x) {
+			return &fbp->ptsz_dec_button;
+		}
+		return (x < fbp->ptsz_bigdec_button.rect.x
+			+ fbp->ptsz_bigdec_button.rect.w)
+			? &fbp->ptsz_bigdec_button : NULL;
+	}
+	if (x >= fbp->ptsz_inc_button.rect.x) {
+		if (fbp->point_size >= fbp->max_ptsz - 1) {
+			return NULL;
+		}
+		if (x >= fbp->ptsz_biginc_button.rect.x) {
+			return &fbp->ptsz_biginc_button;
+		}
+		return (x < fbp->ptsz_inc_button.rect.x
+			+ fbp->ptsz_inc_button.rect.w)
+			? &fbp->ptsz_inc_button : NULL;
+	}
+	return NULL;
+}
+
+static void resize_font_browser_panel(struct sdlpui_panel *p,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		int width, int height)
+{
+	struct my_font_browser_panel *fbp;
+	struct sdlpui_label *ptsz_label;
+	char *caption;
+	char buffer[80];
+	int x, y, cw1, ch1, cw2, ch2, cw3, ch3, cw4, ch4, cw5, ch5, rowh;
+
+	SDL_assert(p->type_code == MY_FONT_BROWSER_PANEL && p->priv);
+	fbp = p->priv;
+
+#ifndef NDEBUG
+	{
+		int pw, ph;
+
+		(*p->ftb->query_natural_size)(p, d, w, &pw, &ph);
+		SDL_assert(width >= pw && height >= ph);
+	}
+#endif
+
+	(*fbp->ptsz_bigdec_button.ftb->query_natural_size)(
+		&fbp->ptsz_bigdec_button, d, w, &cw1, &ch1);
+	(*fbp->ptsz_dec_button.ftb->query_natural_size)(
+		&fbp->ptsz_dec_button, d, w, &cw2, &ch2);
+	/*
+	 * Hack:  temporarily swap out caption so can get the size with
+	 * the longest possible caption without affecting what's displayed
+	 */
+	(void)strnfmt(buffer, sizeof(buffer), "%d pt", MAX_VECTOR_FONT_SIZE);
+	SDL_assert(fbp->ptsz_label.type_code == SDLPUI_CTRL_LABEL);
+	ptsz_label = (struct sdlpui_label*)fbp->ptsz_label.priv;
+	caption = ptsz_label->caption;
+	ptsz_label->caption = buffer;
+	(*fbp->ptsz_label.ftb->query_natural_size)(
+		&fbp->ptsz_label, d, w, &cw3, &ch3);
+	ptsz_label->caption = caption;
+	(*fbp->ptsz_inc_button.ftb->query_natural_size)(
+		&fbp->ptsz_inc_button, d, w, &cw4, &ch4);
+	(*fbp->ptsz_biginc_button.ftb->query_natural_size)(
+		&fbp->ptsz_biginc_button, d, w, &cw5, &ch5);
+
+	x = p->rect.x + SDLPUI_DEFAULT_CTRL_BORDER;
+	y = p->rect.y + SDLPUI_DEFAULT_CTRL_BORDER;
+	rowh = MAX(ch1, MAX(ch2, MAX(ch3, MAX(ch4, ch5))));
+	fbp->ptsz_bigdec_button.rect.x = x;
+	fbp->ptsz_bigdec_button.rect.y = y;
+	if (fbp->ptsz_bigdec_button.ftb->resize) {
+		(*fbp->ptsz_bigdec_button.ftb->resize)(
+			&fbp->ptsz_bigdec_button, d, w, cw1, rowh);
+		SDL_assert(fbp->ptsz_bigdec_button.rect.x == x
+			&& fbp->ptsz_bigdec_button.rect.y == y);
+	} else {
+		fbp->ptsz_bigdec_button.rect.w = cw1;
+		fbp->ptsz_bigdec_button.rect.h = rowh;
+	}
+	x += cw1;
+	fbp->ptsz_dec_button.rect.x = x;
+	fbp->ptsz_dec_button.rect.y = y;
+	if (fbp->ptsz_dec_button.ftb->resize) {
+		(*fbp->ptsz_dec_button.ftb->resize)(
+			&fbp->ptsz_dec_button, d, w, cw2, rowh);
+		SDL_assert(fbp->ptsz_dec_button.rect.x == x
+			&& fbp->ptsz_dec_button.rect.y == y);
+	} else {
+		fbp->ptsz_dec_button.rect.w = cw2;
+		fbp->ptsz_dec_button.rect.h = rowh;
+	}
+	x += cw2;
+	fbp->ptsz_label.rect.x = x;
+	fbp->ptsz_label.rect.y = y;
+	if (fbp->ptsz_label.ftb->resize) {
+		(*fbp->ptsz_label.ftb->resize)(
+			&fbp->ptsz_label, d, w, cw3, rowh);
+		SDL_assert(fbp->ptsz_label.rect.x == x
+			&& fbp->ptsz_label.rect.y == y);
+	} else {
+		fbp->ptsz_label.rect.w = cw3;
+		fbp->ptsz_label.rect.h = rowh;
+	}
+	x += cw3;
+	fbp->ptsz_inc_button.rect.x = x;
+	fbp->ptsz_inc_button.rect.y = y;
+	if (fbp->ptsz_inc_button.ftb->resize) {
+		(*fbp->ptsz_inc_button.ftb->resize)(
+			&fbp->ptsz_inc_button, d, w, cw4, rowh);
+		SDL_assert(fbp->ptsz_inc_button.rect.x == x
+			&& fbp->ptsz_inc_button.rect.y == y);
+	} else {
+		fbp->ptsz_inc_button.rect.w = cw4;
+		fbp->ptsz_inc_button.rect.h = rowh;
+	}
+	x += cw4;
+	fbp->ptsz_biginc_button.rect.x = x;
+	fbp->ptsz_biginc_button.rect.y = y;
+	if (fbp->ptsz_biginc_button.ftb->resize) {
+		(*fbp->ptsz_biginc_button.ftb->resize)(
+			&fbp->ptsz_biginc_button, d, w, cw5, rowh);
+		SDL_assert(fbp->ptsz_biginc_button.rect.x == x
+			&& fbp->ptsz_biginc_button.rect.y == y);
+	} else {
+		fbp->ptsz_biginc_button.rect.w = cw5;
+		fbp->ptsz_biginc_button.rect.h = rowh;
+	}
+}
+
+
+static void query_font_browser_panel_natural_size(struct sdlpui_panel *p,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		int *width, int *height)
+{
+	struct my_font_browser_panel *fbp;
+	struct sdlpui_label *ptsz_label;
+	char *caption;
+	char buffer[80];
+	int cw, ch, lw, lh;
+
+	SDL_assert(p->type_code == MY_FONT_BROWSER_PANEL && p->priv);
+	fbp = p->priv;
+
+	(*fbp->ptsz_bigdec_button.ftb->query_natural_size)(
+		&fbp->ptsz_bigdec_button, d, w, &lw, &lh);
+	(*fbp->ptsz_dec_button.ftb->query_natural_size)(&fbp->ptsz_dec_button,
+		d, w, &cw, &ch);
+	lw += cw;
+	if (lh < ch) {
+		lh = ch;
+	}
+	(*fbp->ptsz_inc_button.ftb->query_natural_size)(&fbp->ptsz_inc_button,
+		d, w, &cw, &ch);
+	lw += cw;
+	if (lh < ch) {
+		lh = ch;
+	}
+	(*fbp->ptsz_biginc_button.ftb->query_natural_size)(
+		&fbp->ptsz_biginc_button, d, w, &cw, &ch);
+	lw += cw;
+	if (lh < ch) {
+		lh = ch;
+	}
+	/*
+	 * Hack:  temporarily swap out caption so can get the size with
+	 * the longest possible caption without affecting what's displayed
+	 */
+	(void)strnfmt(buffer, sizeof(buffer), "%d pt", MAX_VECTOR_FONT_SIZE);
+	SDL_assert(fbp->ptsz_label.type_code == SDLPUI_CTRL_LABEL);
+	ptsz_label = (struct sdlpui_label*)fbp->ptsz_label.priv;
+	caption = ptsz_label->caption;
+	ptsz_label->caption = buffer;
+	(*fbp->ptsz_label.ftb->query_natural_size)(&fbp->ptsz_label, d, w,
+		&cw, &ch);
+	ptsz_label->caption = caption;
+	lw += cw;
+	if (lh < ch) {
+		lh = ch;
+	}
+
+	*width = FONT_BROWSER_PREVIEW_WIDTH + 2 * SDLPUI_DEFAULT_CTRL_BORDER;
+	if (*width < lw) {
+		*width = lw;
+	}
+	*height = lh + FONT_BROWSER_PREVIEW_HEIGHT
+		+ 2 * SDLPUI_DEFAULT_CTRL_BORDER;
+}
+
+static Uint32 reassign_ids_font_browser_panel(struct sdlpui_panel *p,
+		Uint32 start)
+{
+	struct my_font_browser_panel *fbp;
+
+	SDL_assert(p->type_code == MY_FONT_BROWSER_PANEL && p->priv);
+	fbp = p->priv;
+
+	if (start > SDL_MAX_UINT32 - 6) {
+		return 0;
+	}
+	p->id = start;
+	fbp->ptsz_bigdec_button.id = start + 1;
+	fbp->ptsz_dec_button.id = start + 2;
+	fbp->ptsz_label.id = start + 3;
+	fbp->ptsz_inc_button.id = start + 4;
+	fbp->ptsz_biginc_button.id = start + 5;
+	return 6;
+}
+
+static void cleanup_font_browser_panel(struct sdlpui_panel *p)
+{
+	struct my_font_browser_panel *fbp;
+
+	SDL_assert(p->type_code == MY_FONT_BROWSER_PANEL && p->priv);
+	fbp = p->priv;
+	p->ftb = NULL;
+	p->priv = NULL;
+	p->type_code = 0;
+
+	if (fbp->selected_file) {
+		SDL_free(fbp->selected_file);
+	}
+	if (fbp->selected_font) {
+		TTF_CloseFont(fbp->selected_font);
+	}
+	if (fbp->ptsz_bigdec_button.ftb->cleanup) {
+		(*fbp->ptsz_bigdec_button.ftb->cleanup)(
+			&fbp->ptsz_bigdec_button);
+	}
+	if (fbp->ptsz_dec_button.ftb->cleanup) {
+		(*fbp->ptsz_dec_button.ftb->cleanup)(&fbp->ptsz_dec_button);
+	}
+	if (fbp->ptsz_inc_button.ftb->cleanup) {
+		(*fbp->ptsz_inc_button.ftb->cleanup)(&fbp->ptsz_inc_button);
+	}
+	if (fbp->ptsz_biginc_button.ftb->cleanup) {
+		(*fbp->ptsz_biginc_button.ftb->cleanup)(
+			&fbp->ptsz_biginc_button);
+	}
+	if (fbp->ptsz_label.ftb->cleanup) {
+		(*fbp->ptsz_label.ftb->cleanup)(&fbp->ptsz_label);
+	}
+	SDL_free(fbp);
+}
+
+static void show_font_browser(struct subwindow *sw, struct sdlpui_window *w,
+		int x, int y)
+{
+	static const struct sdlpui_panel_funcs font_browser_panel_funcs = {
+		render_font_browser_panel,
+		goto_font_browser_panel_first_control,
+		goto_font_browser_panel_last_control,
+		step_font_browser_panel_control,
+		find_font_browser_panel_control,
+		resize_font_browser_panel,
+		query_font_browser_panel_natural_size,
+		reassign_ids_font_browser_panel,
+		cleanup_font_browser_panel
+	};
+	struct sdlpui_panel *font_browser_panel;
+	struct my_font_browser_panel *panel_priv;
+	Uint32 id;
+	int list_height, dw, dh, ww, wh;
+
+	if (w->fontd) {
+		sdlpui_popup_dialog(w->fontd, w, 1);
+		return;
+	}
+	id = sdlpui_reserve_id();
+	if (!id) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"could not acquire panel ID in show_font_browser()");
+		sdlpui_force_quit();
+	}
+	panel_priv = SDL_malloc(sizeof(*panel_priv));
+	if (!panel_priv) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"out of memory in show_font_browser()");
+		sdlpui_force_quit();
+	}
+	panel_priv->subwindow = sw;
+	panel_priv->selected_file = NULL;
+	panel_priv->selected_font = NULL;
+	sdlpui_create_push_button(&panel_priv->ptsz_bigdec_button, "--",
+		SDLPUI_HOR_CENTER, change_browsed_font_ptsz, -10, SDL_TRUE);
+	sdlpui_create_push_button(&panel_priv->ptsz_dec_button, " -",
+		SDLPUI_HOR_CENTER, change_browsed_font_ptsz, -1, SDL_TRUE);
+	sdlpui_create_label(&panel_priv->ptsz_label, "", SDLPUI_HOR_CENTER);
+	sdlpui_create_push_button(&panel_priv->ptsz_inc_button, "+ ",
+		SDLPUI_HOR_CENTER, change_browsed_font_ptsz, 1, SDL_TRUE);
+	sdlpui_create_push_button(&panel_priv->ptsz_biginc_button, "++",
+		SDLPUI_HOR_CENTER, change_browsed_font_ptsz, 10, SDL_TRUE);
+	panel_priv->point_size = 0;
+	panel_priv->min_ptsz = 0;
+	panel_priv->max_ptsz = 0;
+	font_browser_panel = SDL_malloc(sizeof(*font_browser_panel));
+	if (!font_browser_panel) {
+		SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+			"out of memory in show_font_browser()");
+		sdlpui_force_quit();
+	}
+	font_browser_panel->ftb = &font_browser_panel_funcs;
+	font_browser_panel->recreate_textures_callback = NULL;
+	font_browser_panel->priv = panel_priv;
+	font_browser_panel->id = id;
+	font_browser_panel->type_code = MY_FONT_BROWSER_PANEL;
+	font_browser_panel->tag = 0;
+	/*
+	 * This is a hack and does not accurately account for what extra space,
+	 * besides the list controls, is needed for the dialog.
+	 */
+	list_height = w->inner_rect.h / 3;
+	if (list_height > 256) {
+		list_height = 256;
+	}
+	w->fontd = my_create_file_single_dialog(w, (w->app->last_font_dir)
+		? w->app->last_font_dir : ANGBAND_DIR_FONTS, ANGBAND_DIR_FONTS,
+		"Fixed-width Fonts", "Directories", font_browser_panel,
+		list_height, hide_font_browser, filter_font_file, NULL,
+		select_browsed_font_file, NULL, dismiss_font_browser, NULL, 0);
+	(*w->fontd->ftb->query_natural_size)(w->fontd, w, &dw, &dh);
+	SDL_GetWindowSize(w->window, &ww, &wh);
+	w->fontd->rect.x = (x + dw <= ww) ? x : MAX(0, ww - dw);
+	w->fontd->rect.y = (y + dh <= wh) ? y : MAX(0, wh - dh);
+	if (w->fontd->ftb->resize) {
+		(*w->fontd->ftb->resize)(w->fontd, w, dw, dh);
+	} else {
+		w->fontd->rect.w = dw;
+		w->fontd->rect.h = dh;
+	}
+	sdlpui_popup_dialog(w->fontd, w, 1);
 }
 
 static void hide_about(struct sdlpui_dialog *d, struct sdlpui_window *w,
@@ -2926,19 +5531,20 @@ static void handle_menu_font_name(struct sdlpui_control *ctrl,
 		struct sdlpui_dialog *dlg, struct sdlpui_window *window,
 		enum sdlpui_action_hint hint)
 {
-	int tag = sdlpui_get_tag(ctrl), index, old_index;
+	int tag = sdlpui_get_tag(ctrl), index, old_index, size;
 	struct subwindow *subwindow;
 	const struct font_info *font_info;
+	bool disabled;
 
 	SDL_assert(tag >= 0);
 	subwindow = get_subwindow_by_index(window,
 		(unsigned int)(tag % MAX_SUBWINDOWS), false);
 	SDL_assert(subwindow);
 	index = tag / MAX_SUBWINDOWS;
-	old_index = subwindow->font->index;
-	font_info = &window->app->fonts[index];
+	old_index = subwindow->font->info->index;
 
-	if (old_index == index) {
+	if (old_index == index || (index == window->app->font_count
+			&& old_index == -1)) {
 		/*
 		 * Already selected; pushing the button doesn't toggle it off.
 		 */
@@ -2954,10 +5560,41 @@ static void handle_menu_font_name(struct sdlpui_control *ctrl,
 		return;
 	}
 
-	if (reload_font(subwindow, font_info)) {
+	if (index == window->app->font_count) {
+		SDL_assert(subwindow->custom_info);
+		font_info = subwindow->custom_info;
+	} else {
+		SDL_assert(index >= 0 && index < window->app->font_count);
+		font_info = &window->app->fonts[index];
+	}
+	if (font_info->type == FONT_TYPE_RASTER) {
+		size = 0;
+		disabled = false;
+	} else {
+		/*
+		 * If the previous font was a vector font, try to use its size
+		 * as the size for the new font; otherwise, try to use the
+		 * default size.
+		 */
+		int min_size, max_size;
+
+		size = (subwindow->font->info->type == FONT_TYPE_VECTOR) ?
+			subwindow->font->size : DEFAULT_VECTOR_FONT_SIZE;
+		calculate_subwindow_font_size_bounds(subwindow, font_info,
+			&min_size, &max_size);
+		if (min_size != max_size) {
+			size = MIN(MAX(size, min_size), max_size);
+			disabled = false;
+		} else {
+			disabled = true;
+		}
+	}
+
+	if (!disabled && reload_font(subwindow, font_info, size)) {
 		/* Set the previous selected font in the menu to off. */
 		int target_tag = (int)subwindow->index + MAX_SUBWINDOWS
-			* old_index;
+			* ((old_index == -1)
+			? window->app->font_count : old_index);
 		bool searching = true;
 		int minw, minh;
 
@@ -3009,7 +5646,7 @@ static void handle_menu_font_name(struct sdlpui_control *ctrl,
 		SDL_SetWindowMinimumSize(window->window, minw, minh);
 	} else {
 		/*
-		 * Subwindow can't be resized to accommodate the font so
+		 * Subwindow cannot be resized to accommodate the font so
 		 * disable it.
 		 */
 		sdlpui_set_disabled(ctrl, dlg, window, 1);
@@ -3022,25 +5659,37 @@ static void handle_menu_font_name(struct sdlpui_control *ctrl,
 	}
 }
 
+static void handle_menu_font_browser(struct sdlpui_control *ctrl,
+		struct sdlpui_dialog *dlg, struct sdlpui_window *window,
+		enum sdlpui_action_hint hint)
+{
+	int x = dlg->rect.x + ctrl->rect.x, y = dlg->rect.y + ctrl->rect.y;
+	int tag = sdlpui_get_tag(ctrl);
+	struct subwindow *subwindow;
+
+	(void)hint;
+	SDL_assert(tag >= 0);
+	subwindow = get_subwindow_by_index(window, (unsigned int)tag, false);
+	sdlpui_popdown_dialog(dlg, window, SDL_TRUE, SDL_FALSE, SDL_FALSE);
+	show_font_browser(subwindow, window, x, y);
+}
+
 static void handle_menu_font_size(struct sdlpui_control *ctrl,
 		struct sdlpui_dialog *dlg, struct sdlpui_window *window,
 		enum sdlpui_action_hint hint)
 {
 	int tag = sdlpui_get_tag(ctrl), size;
 	struct subwindow *subwindow;
-	struct font_info *info;
 
 	(void)hint;
 	subwindow = get_subwindow_by_index(window, (unsigned int)tag, false);
 	SDL_assert(subwindow && subwindow->font);
-	info = &window->app->fonts[subwindow->font->index];
 	if (sdlpui_get_values(ctrl, dlg, window,
 			SDLPUI_VC_VALUE, &size,
 			SDLPUI_VC_NULL) != 1) {
 		SDL_assert(0);
 	}
-	info->size = size;
-	if (reload_font(subwindow, info)) {
+	if (reload_font(subwindow, subwindow->font->info, size)) {
 		int minw, minh;
 
 		/* A change to the font can change the minimum window size. */
@@ -3051,7 +5700,8 @@ static void handle_menu_font_size(struct sdlpui_control *ctrl,
 		 * The range of sizes was limited in handle_menu_font_sizes(),
 		 * so the call to reload_font() should have worked.
 		 */
-		SDL_assert(0);
+		quit_fmt("cannot reload font '%s'",
+			subwindow->font->info->name);
 	}
 }
 
@@ -3067,8 +5717,7 @@ static struct sdlpui_dialog *handle_menu_font_sizes(
 
 	subwindow = get_subwindow_by_index(window, (unsigned int)tag, false);
 	SDL_assert(subwindow);
-	is_vector_font = window->app->fonts[subwindow->font->index].type
-		== FONT_TYPE_VECTOR;
+	is_vector_font = subwindow->font->info->type == FONT_TYPE_VECTOR;
 	calculate_subwindow_font_size_bounds(subwindow, NULL,
 		&subwindow->min_font_size, &subwindow->max_font_size);
 	SDL_assert(subwindow);
@@ -3088,6 +5737,22 @@ static struct sdlpui_dialog *handle_menu_font_sizes(
 	return result;
 }
 
+static void handle_font_names_pop(struct sdlpui_dialog *d,
+		struct sdlpui_window *w, SDL_bool up)
+{
+	if (!up) {
+		struct subwindow *subwindow;
+
+		SDL_assert(d->tag >= 0);
+		subwindow = get_subwindow_by_index(w,
+			(unsigned int)d->tag, false);
+		SDL_assert(subwindow && subwindow->custom_info);
+		free_font_info(subwindow->custom_info);
+		mem_free(subwindow->custom_info);
+		subwindow->custom_info = NULL;
+	}
+}
+
 static struct sdlpui_dialog *handle_menu_font_names(struct sdlpui_control *ctrl,
 		struct sdlpui_dialog *dlg, struct sdlpui_window *window,
 		int ul_x_win, int ul_y_win)
@@ -3098,7 +5763,7 @@ static struct sdlpui_dialog *handle_menu_font_names(struct sdlpui_control *ctrl,
 	struct sdlpui_dialog *result;
 	struct sdlpui_control *c;
 	bool more_nesting = false;
-	int win_w, win_h, start, count, i;
+	int win_w, win_h, start, count, extra_count, i;
 
 	SDL_GetRendererOutputSize(renderer, &win_w, &win_h);
 	SDL_assert(tag >= 0);
@@ -3113,17 +5778,48 @@ static struct sdlpui_dialog *handle_menu_font_names(struct sdlpui_control *ctrl,
 	 */
 	SDL_assert(ctrl->rect.h > 0);
 	count = (win_h - ul_y_win) / ctrl->rect.h;
-	if (count < window->app->font_count - start
+	/* Always add an entry to open a file browser to select a font file. */
+	extra_count = 1;
+	/*
+	 * If currently using a font that is not preset, add an entry for it.
+	 * Also need to make a copy of that font's information so it is
+	 * possible to toggle back and forth between a preset font and the
+	 * current one.
+	 */
+	if (subwindow->custom_info) {
+		if (start) {
+			/*
+			 * This is a nested call and a font that is not
+			 * preset was detected earlier.
+			 */
+			++extra_count;
+		} else {
+			free_font_info(subwindow->custom_info);
+			mem_free(subwindow->custom_info);
+			subwindow->custom_info = NULL;
+		}
+	} else if (subwindow->font->info->index == -1) {
+		SDL_assert(!start);
+		++extra_count;
+		subwindow->custom_info =
+			mem_alloc(sizeof(*subwindow->custom_info));
+		subwindow->custom_info->name =
+			string_make(subwindow->font->info->name);
+		subwindow->custom_info->index = subwindow->font->info->index;
+		subwindow->custom_info->type = subwindow->font->info->type;
+	}
+	if (count < window->app->font_count + extra_count - start
 			&& count > 2
 			&& win_w - ul_x_win >= (ctrl->rect.w + 1) / 2) {
 		--count;
 		more_nesting = true;
-	} else if (count > window->app->font_count - start) {
-		count = window->app->font_count - start;
+	} else if (count > window->app->font_count + extra_count - start) {
+		count = window->app->font_count + extra_count - start;
 	}
 	result = sdlpui_start_simple_menu(dlg, ctrl,
-		count + ((more_nesting) ? 1 : 0), SDL_TRUE, SDL_FALSE, NULL,
-		NULL, 0);
+		count + ((more_nesting) ? 1 : 0), SDL_TRUE, SDL_FALSE,
+		(!start && subwindow->custom_info)
+		? handle_font_names_pop : NULL, NULL, (int)subwindow->index);
 	if (more_nesting) {
 		c = sdlpui_get_simple_menu_next_unused(result,
 			SDLPUI_MFLG_NONE);
@@ -3135,13 +5831,36 @@ static struct sdlpui_dialog *handle_menu_font_names(struct sdlpui_control *ctrl,
 	for (i = start; i < start + count; ++i) {
 		c = sdlpui_get_simple_menu_next_unused(result,
 			SDLPUI_MFLG_NONE);
-		/*
-		 * Optimistically assume that it'll be possible to resize
-		 * the subwindow for this font.
-		 */
-		sdlpui_create_menu_toggle(c, window->app->fonts[i].name,				SDLPUI_HOR_LEFT, handle_menu_font_name,
-			(int)subwindow->index + MAX_SUBWINDOWS * i,
-			SDL_FALSE, subwindow->font->index == i);
+		if (i < window->app->font_count) {
+			/*
+			 * Optimistically assume that this font is usable for
+			 * this subwindow.
+			 */
+			sdlpui_create_menu_toggle(c, window->app->fonts[i].name,
+				SDLPUI_HOR_LEFT, handle_menu_font_name,
+				(int)subwindow->index + MAX_SUBWINDOWS * i,
+				SDL_FALSE, subwindow->font->info->index == i);
+		} else if (i == window->app->font_count
+				&& subwindow->custom_info) {
+			char caption[50];
+
+			SDL_assert(extra_count == 2);
+			/* Add the entry for the current custom font. */
+			my_strcpy(caption, subwindow->font->info->name
+				+ path_filename_index(subwindow->font->info->name),
+				sizeof(caption));
+			sdlpui_create_menu_toggle(c, caption,
+				SDLPUI_HOR_LEFT, handle_menu_font_name,
+				(int)subwindow->index + MAX_SUBWINDOWS
+				* window->app->font_count, SDL_FALSE,
+				subwindow->font->info->index == -1);
+		} else {
+			SDL_assert(extra_count > 0);
+			/* Add the entry for selecting a custom font file. */
+			sdlpui_create_menu_button(c, "Other ...",
+				SDLPUI_HOR_LEFT, handle_menu_font_browser,
+				(int)subwindow->index, SDL_FALSE);
+		}
 	}
 	result->rect.x = ul_x_win;
 	result->rect.y = ul_y_win;
@@ -3883,6 +6602,15 @@ static void resize_subwindow(struct subwindow *subwindow)
 	if (!adjust_subwindow_geometry(subwindow->window, subwindow)) {
 		quit_fmt("bad_geometry of subwindow %u in window %u",
 				subwindow->index, subwindow->window->index);
+	}
+
+	/*
+	 * Resizing while the font browser is active could mean its currently
+	 * selected font is no longer applicable to the subwindow.
+	 */
+	if (subwindow->window->fontd) {
+		verify_font_browser_selection(subwindow->window->fontd,
+			subwindow);
 	}
 
 	subwindow->texture = make_subwindow_texture(subwindow->window,
@@ -5740,13 +8468,13 @@ static void make_font_cache(const struct sdlpui_window *window,
 				" (ASCII %lu) in font '%s': %s",
 				g_ascii_codepoints_for_cache[i],
 				(unsigned long)g_ascii_codepoints_for_cache[i],
-				font->name, TTF_GetError());
+				font->info->name, TTF_GetError());
 		}
 
 		SDL_Texture *texture = SDL_CreateTextureFromSurface(window->renderer, surface);
 		if (texture == NULL) {
 			quit_fmt("cannot create texture for cache in font '%s': %s",
-					font->name, SDL_GetError());
+					font->info->name, SDL_GetError());
 		}
 
 		SDL_Rect src = {0, 0, surface->w, surface->h};
@@ -5771,41 +8499,38 @@ static void make_font_cache(const struct sdlpui_window *window,
 }
 
 static struct font *make_font(const struct sdlpui_window *window,
-		const char *name, int size)
+		const struct font_info *info, int size)
 {
-	const struct font_info *info = find_font_info(window->app->fonts,
-		window->app->font_count, name);
-	if (info == NULL) {
+	struct font *font;
+
+	if (!info) {
 		return NULL;
 	}
-
-	struct font *font = mem_zalloc(sizeof(*font));
-
-	font->index = info->index;
-	font->path = string_make(info->path);
-	font->name = string_make(info->name);
+	font = mem_zalloc(sizeof(*font));
+	font->info = mem_alloc(sizeof(*font->info));
+	font->info->name = string_make(info->name);
+	font->info->index = info->index;
+	font->info->type = info->type;
 	font->size = size;
 
 	font->cache.texture = NULL;
 
-	load_font(font);
+	if (!load_font(font)) {
+		free_font(font);
+		return NULL;
+	}
 	make_font_cache(window, font);
 
 	return font;
 }
 
 static bool reload_font(struct subwindow *subwindow,
-		const struct font_info *info)
+		const struct font_info *info, int size)
 {
-	struct font *new_font =
-		make_font(subwindow->window, info->name, info->size);
+	struct font *new_font = make_font(subwindow->window, info, size);
 	int min_w, min_h;
 
-	if (new_font == NULL) {
-		return false;
-	}
-
-	if (!is_usable_font_for_subwindow(new_font, subwindow,
+	if (!new_font || !is_usable_font_for_subwindow(new_font, subwindow,
 			&subwindow->sizing_rect)) {
 		free_font(new_font);
 		return false;
@@ -5824,43 +8549,78 @@ static bool reload_font(struct subwindow *subwindow,
 	return true;
 }
 
-static void load_font(struct font *font)
+static bool load_font(struct font *font)
 {
-	assert(font != NULL);
-	assert(font->path != NULL);
+	const char *path;
+	char *path_allocated;
 
-	font->ttf.handle = TTF_OpenFont(font->path, font->size);
+	SDL_assert(font);
+	SDL_assert(font->info);
+	SDL_assert(font->info->name);
+
+	if (font->info->index == -1) {
+		path_allocated = NULL;
+		path = font->info->name;
+	} else {
+		size_t allocated_sz = strlen(font->info->name)
+			+ strlen(ANGBAND_DIR_FONTS) + 8;
+
+		path_allocated = mem_alloc(allocated_sz);
+		path_build(path_allocated, allocated_sz, ANGBAND_DIR_FONTS,
+			font->info->name);
+		path = path_allocated;
+	}
+
+	font->ttf.handle = TTF_OpenFont(path, font->size);
 	if (font->ttf.handle == NULL) {
-		quit_fmt("cannot open font '%s': %s", font->path, TTF_GetError());
+		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+			"TTF_OpenFont() failed for '%s': %s\n", path,
+			TTF_GetError());
+		if (path_allocated) {
+			mem_free(path_allocated);
+		}
+		return false;
 	}
 
 	font->ttf.glyph.h = TTF_FontHeight(font->ttf.handle);
 
-	if (TTF_GlyphMetrics(font->ttf.handle, GLYPH_FOR_ADVANCE,
-				NULL, NULL, NULL, NULL, &font->ttf.glyph.w) != 0)
-	{
-		quit_fmt("cannot query glyph metrics for font '%s': %s",
-				font->path, TTF_GetError());
+	if (TTF_GlyphMetrics(font->ttf.handle, GLYPH_FOR_ADVANCE, NULL, NULL,
+			NULL, NULL, &font->ttf.glyph.w) != 0) {
+		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+			"TTF_GlyphMetrics() failed for '%s': %s\n", path,
+			TTF_GetError());
+		if (path_allocated) {
+			mem_free(path_allocated);
+		}
+		return false;
 	}
 
+	if (path_allocated) {
+		mem_free(path_allocated);
+	}
 	TTF_SetFontHinting(font->ttf.handle, DEFAULT_FONT_HINTING);
+
+	return true;
+}
+
+static void free_font_info(struct font_info *font_info)
+{
+	string_free(font_info->name);
 }
 
 static void free_font(struct font *font)
 {
-	if (font->name != NULL) {
-		mem_free(font->name);
+	if (!font) {
+		return;
 	}
-	if (font->path != NULL) {
-		mem_free(font->path);
-	}
+	free_font_info(font->info);
+	mem_free(font->info);
 	if (font->ttf.handle != NULL) {
 		TTF_CloseFont(font->ttf.handle);
 	}
 	if (font->cache.texture != NULL) {
 		SDL_DestroyTexture(font->cache.texture);
 	}
-
 	mem_free(font);
 }
 
@@ -6357,23 +9117,50 @@ static void load_window(struct sdlpui_window *window)
 		++n_tries;
 		if (window->app->font_count > 0 && window->app->fonts[0].name) {
 			try_names[n_tries] = window->app->fonts[0].name;
-			try_sizes[n_tries] = window->app->fonts[0].size;
+			try_sizes[n_tries] = (window->app->fonts[0].type
+				== FONT_TYPE_VECTOR) ?
+				DEFAULT_VECTOR_FONT_SIZE : 0;
 			++n_tries;
 		}
 
 		while (1) {
+			const struct font_info *info;
+			struct font_info *info_allocated;
+
 			if (i >= n_tries) {
 				quit_fmt("No usable status bar font for "
 					"window %u; configured to use '%s'",
-					window->index, try_names[0]);
+					window->index,
+					try_names[0] + ((prefix(try_names[0], CUSTOM_FONT_PREFIX)) ? strlen(CUSTOM_FONT_PREFIX) : 0));
 			}
-			window->dialog_font =
-				make_font(window, try_names[i], try_sizes[i]);
+			if (prefix(try_names[i], CUSTOM_FONT_PREFIX)) {
+				info_allocated =
+					mem_alloc(sizeof(*info_allocated));
+				info_allocated->name = string_make(try_names[i]
+					+ strlen(CUSTOM_FONT_PREFIX));
+				info_allocated->index = -1;
+				info_allocated->type =
+					(is_bitmapped_font(try_names[i])) ?
+					FONT_TYPE_RASTER : FONT_TYPE_VECTOR;
+				info = info_allocated;
+			} else {
+				info_allocated = NULL;
+				info = find_font_info(window->app->fonts,
+					window->app->font_count, try_names[i]);
+			}
+			window->dialog_font = make_font(window, info,
+				(info && info->type == FONT_TYPE_VECTOR) ?
+				MIN(MAX(try_sizes[i], MIN_VECTOR_FONT_SIZE), MAX_VECTOR_FONT_SIZE) : 0);
+			if (info_allocated) {
+				free_font_info(info_allocated);
+				mem_free(info_allocated);
+			}
 			if (window->dialog_font) {
 				if (i > 0) {
 					plog_fmt("Font '%s' unusable; "
 						"substituting '%s'",
-						try_names[0], try_names[i]);
+						try_names[0] + (prefix(try_names[0], CUSTOM_FONT_PREFIX) ? strlen(CUSTOM_FONT_PREFIX) : 0),
+						try_names[i] + (prefix(try_names[i], CUSTOM_FONT_PREFIX) ? strlen(CUSTOM_FONT_PREFIX) : 0));
 					if (window->config) {
 						string_free(window->config->font_name);
 						window->config->font_name =
@@ -6390,6 +9177,7 @@ static void load_window(struct sdlpui_window *window)
 	window->infod = NULL;
 	window->shorte = NULL;
 	window->detaild = NULL;
+	window->fontd = NULL;
 	adjust_window_geometry(window);
 	set_window_delay(window);
 	if (window->wallpaper.mode != WALLPAPER_DONT_SHOW) {
@@ -6623,8 +9411,11 @@ static void dump_subwindow(const struct subwindow *subwindow, ang_file *config)
 			subwindow->stored_rect.x, subwindow->stored_rect.y,
 			subwindow->stored_rect.w, subwindow->stored_rect.h);
 	}
-	DUMP_SUBWINDOW("font", "%d:%s",
-			subwindow->font->size, subwindow->font->name);
+	DUMP_SUBWINDOW("font", "%d:%s%s",
+			subwindow->font->size,
+			(subwindow->font->info->index == -1) ?
+				CUSTOM_FONT_PREFIX : "",
+			subwindow->font->info->name);
 	DUMP_SUBWINDOW("borders", "%s",
 			subwindow->borders.visible ? "true" : "false");
 	DUMP_SUBWINDOW("top", "%s:%s",
@@ -6677,8 +9468,11 @@ static void dump_window(const struct sdlpui_window *window, ang_file *config)
 			window->wallpaper.mode == WALLPAPER_CENTERED  ? "centered" :
 			window->wallpaper.mode == WALLPAPER_SCALED    ? "scaled"   :
 			"ERROR");
-	DUMP_WINDOW("status-bar-font", "%d:%s",
-			window->dialog_font->size, window->dialog_font->name);
+	DUMP_WINDOW("status-bar-font", "%d:%s%s",
+			window->dialog_font->size,
+			(window->dialog_font->info->index == -1) ?
+				CUSTOM_FONT_PREFIX : "",
+			window->dialog_font->info->name);
 
 	DUMP_WINDOW("graphics-id", "%d", window->graphics.id);
 	DUMP_WINDOW("tile-scale", "width:%d", tile_width);
@@ -6783,8 +9577,10 @@ static struct subwindow *transfer_subwindow(struct sdlpui_window *window,
 	assert(subwindow->aux_texture != NULL);
 
 	struct font *new_font = make_font(subwindow->window,
-			subwindow->font->name, subwindow->font->size);
-	assert(new_font != NULL);
+			subwindow->font->info, subwindow->font->size);
+	if (!new_font) {
+		quit_fmt("cannot open font '%s'", subwindow->font->info->name);
+	}
 	free_font(subwindow->font);
 	subwindow->font = new_font;
 
@@ -6815,28 +9611,55 @@ static void load_subwindow(struct sdlpui_window *window,
 			++n_tries;
 		}
 		try_names[n_tries] = DEFAULT_FONT;
-		try_sizes[n_tries] = (suffix_i(DEFAULT_FONT, ".fon")) ?
+		try_sizes[n_tries] = (is_bitmapped_font(DEFAULT_FONT)) ?
 			0 : DEFAULT_VECTOR_FONT_SIZE;
 		++n_tries;
 		if (window->app->font_count > 0 && window->app->fonts[0].name) {
 			try_names[n_tries] = window->app->fonts[0].name;
-			try_sizes[n_tries] = window->app->fonts[0].size;
+			try_sizes[n_tries] = (window->app->fonts[0].type
+				== FONT_TYPE_VECTOR) ?
+				DEFAULT_VECTOR_FONT_SIZE : 0;
 			++n_tries;
 		}
 
 		while (1) {
+			const struct font_info *info;
+			struct font_info *info_allocated;
+
 			if (i >= n_tries) {
 				quit_fmt("No usable font for subwindow %u;"
 					" configured to use '%s'",
-					subwindow->index, try_names[0]);
+					subwindow->index,
+					try_names[0] + ((prefix(try_names[0], CUSTOM_FONT_PREFIX)) ? strlen(CUSTOM_FONT_PREFIX) : 0));
 			}
-			subwindow->font = make_font(window, try_names[i],
-				try_sizes[i]);
+			if (prefix(try_names[i], CUSTOM_FONT_PREFIX)) {
+				info_allocated =
+					mem_alloc(sizeof(*info_allocated));
+				info_allocated->name = string_make(try_names[i]
+					+ strlen(CUSTOM_FONT_PREFIX));
+				info_allocated->index = -1;
+				info_allocated->type =
+					(is_bitmapped_font(try_names[i])) ?
+					FONT_TYPE_RASTER : FONT_TYPE_VECTOR;
+				info = info_allocated;
+			} else {
+				info_allocated = NULL;
+				info = find_font_info(window->app->fonts,
+					window->app->font_count, try_names[i]);
+			}
+			subwindow->font = make_font(window, info,
+				(info && info->type == FONT_TYPE_VECTOR) ?
+				MIN(MAX(try_sizes[i], MIN_VECTOR_FONT_SIZE), MAX_VECTOR_FONT_SIZE) : 0);
+			if (info_allocated) {
+				free_font_info(info_allocated);
+				mem_free(info_allocated);
+			}
 			if (subwindow->font) {
 				if (i > 0) {
 					plog_fmt("Font '%s' unusable "
 						"substituting '%s'",
-						try_names[0], try_names[i]);
+						try_names[0] + ((prefix(try_names[0], CUSTOM_FONT_PREFIX)) ? strlen(CUSTOM_FONT_PREFIX) : 0),
+						try_names[i] + ((prefix(try_names[i], CUSTOM_FONT_PREFIX)) ? strlen(CUSTOM_FONT_PREFIX) : 0));
 					if (subwindow->config) {
 						string_free(subwindow->config->font_name);
 						subwindow->config->font_name =
@@ -7107,18 +9930,6 @@ static bool is_font_file(const char *path)
 	return is_font;
 }
 
-static void free_font_info(struct font_info *font_info)
-{
-	if (font_info->name != NULL) {
-		mem_free(font_info->name);
-		font_info->name = NULL;
-	}
-	if (font_info->path != NULL) {
-		mem_free(font_info->path);
-		font_info->path = NULL;
-	}
-}
-
 static void free_window_config(struct window_config *config)
 {
 	if (config->wallpaper_path != NULL) {
@@ -7150,6 +9961,11 @@ static void free_subwindow(struct subwindow *subwindow)
 {
 	free_font(subwindow->font);
 	subwindow->font = NULL;
+	if (subwindow->custom_info) {
+		free_font_info(subwindow->custom_info);
+		mem_free(subwindow->custom_info);
+		subwindow->custom_info = NULL;
+	}
 	if (subwindow->texture != NULL) {
 		SDL_DestroyTexture(subwindow->texture);
 		subwindow->texture = NULL;
@@ -7187,6 +10003,7 @@ static void free_window(struct sdlpui_window *window)
 	window->infod = NULL;
 	window->shorte = NULL;
 	window->detaild = NULL;
+	window->fontd = NULL;
 
 	for (size_t i = 0; i < N_ELEMENTS(window->subwindows); i++) {
 		struct subwindow *subwindow = window->subwindows[i];
@@ -7284,14 +10101,10 @@ static void init_font_info(struct my_app *a, const char *directory)
 					a->font_alloc * sizeof(*a->fonts));
 			}
 			a->fonts[a->font_count].name = string_make(name);
-			a->fonts[a->font_count].path = string_make(path);
-			if (suffix_i(path, ".fon")) {
+			if (is_bitmapped_font(path)) {
 				a->fonts[a->font_count].type = FONT_TYPE_RASTER;
-				a->fonts[a->font_count].size = 0;
 			} else {
 				a->fonts[a->font_count].type = FONT_TYPE_VECTOR;
-				a->fonts[a->font_count].size =
-					DEFAULT_VECTOR_FONT_SIZE;
 			}
 			++a->font_count;
 		}
@@ -7309,10 +10122,11 @@ static void init_font_info(struct my_app *a, const char *directory)
 	my_dclose(dir);
 
 	path_build(path, sizeof(path), directory, DEFAULT_FONT);
-	hfnt = TTF_OpenFont(path, suffix_i(path, ".fon") ?
+	hfnt = TTF_OpenFont(path, (is_bitmapped_font(path)) ?
 		0 : DEFAULT_VECTOR_FONT_SIZE);
 	if (!hfnt) {
-		hfnt = TTF_OpenFont(a->fonts[0].path,
+		path_build(path, sizeof(path), directory, a->fonts[0].name);
+		hfnt = TTF_OpenFont(path,
 			(a->fonts[0].type == FONT_TYPE_VECTOR) ?
 			DEFAULT_VECTOR_FONT_SIZE : 0);
 	}
@@ -7417,6 +10231,10 @@ static void init_systems(void)
 	if (sdlpui_init()) {
 		quit("sdlpui_init() failed");
 	}
+	MY_DIALOG_FILE_SINGLE = sdlpui_register_code("MY_DIALOG_FILE_SINGLE");
+	SDL_assert(MY_DIALOG_FILE_SINGLE);
+	MY_FONT_BROWSER_PANEL = sdlpui_register_code("MY_FONT_BROWSER_PANEL");
+	SDL_assert(MY_FONT_BROWSER_PANEL);
 	MY_SHORTCUT_EDITOR = sdlpui_register_code("MY_SHORTCUT_EDITOR");
 	SDL_assert(MY_SHORTCUT_EDITOR);
 
@@ -7437,6 +10255,7 @@ static void init_systems(void)
 
 errr init_sdl2(int argc, char **argv)
 {
+	const struct subwindow *msw;
 	int i;
 
 	g_app.print_sdl_details = false;
@@ -7558,6 +10377,33 @@ errr init_sdl2(int argc, char **argv)
 	text_iswprint_hook = term_iswprint_sdl2_msys2;
 #endif /* MSYS2_ENCODING_WORKAROUND */
 
+	/*
+	 * If not using a preset font for the main subwindow, use that font's
+	 * directory as the starting point when the font browser is first
+	 * launched.
+	 */
+	msw = get_subwindow_direct(&g_app, MAIN_SUBWINDOW);
+	if (msw->font->info->index == -1) {
+		size_t file_offset;
+
+		if (!g_app.last_font_dir) {
+			SDL_free(g_app.last_font_dir);
+		}
+		g_app.last_font_dir = SDL_strdup(msw->font->info->name);
+		if (!g_app.last_font_dir) {
+			SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION,
+				"out of memory in init_sdl2()");
+			sdlpui_force_quit();
+		}
+		file_offset = path_filename_index(g_app.last_font_dir);
+		if (file_offset != 0) {
+			g_app.last_font_dir[file_offset] = '\0';
+		} else {
+			SDL_free(g_app.last_font_dir);
+			g_app.last_font_dir = 0;
+		}
+	}
+
 	return 0;
 }
 
@@ -7581,6 +10427,7 @@ static void init_globals(struct my_app *a)
 	init_font_info(a, ANGBAND_DIR_FONTS);
 	init_colors(a);
 
+	a->last_font_dir = NULL;
 	a->w_mouse = NULL;
 	a->w_key = NULL;
 	a->ignore_repeated_key = false;
@@ -7694,6 +10541,10 @@ static void free_globals(struct my_app *a)
 		assert(!a->subwindows[i].inited);
 		assert(!a->subwindows[i].loaded);
 		assert(!a->subwindows[i].linked);
+	}
+	if (a->last_font_dir) {
+		SDL_free(a->last_font_dir);
+		a->last_font_dir = NULL;
 	}
 	if (a->controller) {
 		SDL_GameControllerClose(a->controller);

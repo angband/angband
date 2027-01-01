@@ -8,6 +8,7 @@
 
 #include "pui-ctrl.h"
 
+struct sdlpui_panel;
 struct sdlpui_dialog;
 struct sdlpui_window;
 
@@ -33,6 +34,7 @@ enum sdlpui_menu_flags {
 	 */
 	SDLPUI_MFLG_CAN_HIDE = 2,
 };
+
 
 /** Holds a function table to be used for a class of dialogs. */
 struct sdlpui_dialog_funcs {
@@ -349,6 +351,130 @@ struct sdlpui_simple_info {
 						controls in labels */
 };
 
+
+/** Holds a function table to be used for a class of panels. */
+struct sdlpui_panel_funcs {
+	/**
+	 * Render the panel.  Can be NULL, but then the panel will be
+	 * invisible.  Must not affect parts of the screen outside of the
+	 * bounds of p->rect.  Can assume the renderer's target has been set
+	 * to d->texture.  If it modifies the renderer's target, it must
+	 * restore it to d->texture before returning.  Can not assume
+	 * anything about the drawing color in the renderer and does not
+	 * need to restore the prior drawing color before returning.  Can
+	 * assume that the blending mode in the renderer is SDL_BLENDMODE_NONE.
+	 * Must restore the blending mode to SDL_BLENDMODE_NONE before
+	 * returning.  If it changes the clipping rectangle, scale, integer
+	 * scale, logical size, or viewport in the renderer, must restore
+	 * the prior state before returning.  Must not alter the VSync of the
+	 * renderer.
+	 */
+	void (*render)(struct sdlpui_panel *p, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, SDL_Renderer *r);
+	/**
+	 * Go to the panel's primary (or first) control that can accept focus
+	 * and give it key focus.  Returns a pointer to the control that got
+	 * focus or NULL if there is no such control.  May be NULL if there
+	 * is nothing in the panel that can accept focus.
+	 */
+	struct sdlpui_control *(*goto_first_control)(struct sdlpui_panel *p,
+		struct sdlpui_dialog *d, struct sdlpui_window *w);
+	/**
+	 * Go to the panel's last control that can accept foocus and give it
+	 * key focus.  Returns a pointer to the control that got focus or NULL
+	 * if there is no such control.  May be NULL if there is no control
+	 * or only one control that can accept focus.
+	 */
+	struct sdlpui_control *(*goto_last_control)(struct sdlpui_panel *p,
+		struct sdlpui_dialog *d, struct sdlpui_window *w);
+	/**
+	 * If forward is not SDL_FALSE, go to the panel's next (no wrap around)
+	 * control after c that can accept focus.  If forward is SDL_FALSE, go
+	 * to the panel's previous (no wrap around) control before c that can
+	 * accept focus.  Returns NULL if there is no such control.  May be
+	 * NULL if the panel never accepts focus (goto_first_control is NULL
+	 * or never switches focus to a control in the panel and
+	 * find_control_containing is NULL or always returns NULL) or if it
+	 * only has one, simple, control that can accept focus.
+	 */
+	struct sdlpui_control *(*step_control)(struct sdlpui_panel *p,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		struct sdlpui_control *c, SDL_bool forward);
+	/**
+	 * Find the panel's control that is willing to accept focus and
+	 * contains the given coordinate, relative to the window.  For simple
+	 * controls, set *comp_ind to zero.  For compound controls, set
+	 * *comp_ind to the index of the control, in the compound control, that
+	 * accepts focus and holds the coordinate.  May be NULL:  then mouse
+	 * motion will never cause the dialog to accept focus.
+	 */
+	struct sdlpui_control *(*find_control_containing)(
+		struct sdlpui_panel *p, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, Sint32 x, Sint32 y, int *comp_ind);
+	/**
+	 * Resize the panel so it has the given dimensions.  May be NULL
+	 * if resizing the panel is as simple as setting p->rect.w and
+	 * p->rect.h to the desired dimensions.  The caller will set
+	 * p->rect.x and p->rect.y, and this function must not modify them.
+	 */
+	void (*resize)(struct sdlpui_panel *p, struct sdlpui_dialog *d,
+		struct sdlpui_window *w, int width, int height);
+	/** Get the natural size for the panel.  May not be NULL. */
+	void (*query_natural_size)(struct sdlpui_panel *p,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		int *width, int *height);
+	/**
+	 * Reassign IDs for the panel and the controls it contains so the
+	 * first is start and the rest follow consecutively from there.
+	 * Return the number of IDs reassigned if successful.  Otherwise,
+	 * return zero.  May not be NULL.
+	 */
+	Uint32 (*reassign_ids)(struct sdlpui_panel *p, Uint32 start);
+	/**
+	 * Handle releasing resources for the panel.  May be NULL to have no
+	 * special cleanup done.
+	 */
+	void (*cleanup)(struct sdlpui_panel *p);
+};
+
+
+/**
+ * Represents a non-overlapping part of a menu or dialog.
+ */
+struct sdlpui_panel {
+	const struct sdlpui_panel_funcs *ftb;
+	/**
+	 * If not NULL, used by a controlling application to recreate
+	 * textures in response to a SDL_RENDER_TARGETS_RESET (all set to
+	 * SDL_FALSE to request that all non-static textures be recreated) or
+	 * SDL_RENDER_DEVICE_RESET (all not SDL_FALSE to request all textures
+	 * be recreated) event.
+	 */
+	void (*recreate_textures_callback)(struct sdlpui_panel *p,
+		struct sdlpui_dialog *d, struct sdlpui_window *w,
+		SDL_bool all);
+	/** Holds panel-specific data. */
+	void *priv;
+	/**
+	 * Holds the position, relative to the containing dialog/menu's upper
+	 * left corner, and size of the panel.  Note that controls in the
+	 * panel should have their coordinates specified relative to the
+	 * upper left corner of the dialog containing the panel and not
+	 * the upper left corner of the panel.
+	 */
+	SDL_Rect rect;
+	/**
+	 * Holds a number from sdlpui_reserve_id() to use in identity checks.
+	 */
+	Uint32 id;
+	/** Allow for a check before casting priv to another type. */
+	Uint32 type_code;
+	/**
+	 * Allow for different behavior for different panels with the same
+	 * callbacks.
+	 */
+	int tag;
+};
 
 SDL_bool sdlpui_dialog_should_redraw(struct sdlpui_dialog *d);
 SDL_bool sdlpui_is_in_dialog(const struct sdlpui_dialog *d, Sint32 x, Sint32 y);
