@@ -99,12 +99,13 @@ of minor tweaks and some new features.
 After Angband 2.7.8 was released, Ben created a web site to keep track of
 all the changes made in each version (though a few may have been missed),
 and acquired the use of a new development ftp server to supplement the
-official "mirror" server. This web site is now permanently located at the
-Official Angband Home Page (http://www.thangorodrim.net/). Unfortunately,
-the next six versions were numbered Angband 2.7.9v1 to Angband 2.7.9v6, but
-really each were rather major updates. Angband 2.8.0 and 2.8.1 were
-released using a more normal version scheme. Angband 2.8.2 and 2.8.3 add a
-few random features, clean up some code, and provide graphics support and
+official "mirror" server. That web site is no longer online, but archived
+versions can be found on the Wayback Machine at
+https://web.archive.org/web/20210622152216/http://www.thangorodrim.net/ .
+Unfortunately, the next six versions were numbered Angband 2.7.9v1 to
+Angband 2.7.9v6, but really each were rather major updates. Angband 2.8.0 and
+2.8.1 were released using a more normal version scheme. Angband 2.8.2 and 2.8.3
+add a few random features, clean up some code, and provide graphics support and
 such for a few more platforms.
 
 After the release of Angband 2.8.3 Ben's free time was more and more
