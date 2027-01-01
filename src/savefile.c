@@ -14,32 +14,21 @@
  *    This software may be copied and distributed for educational, research,
  *    and not for profit purposes provided that this copyright and statement
  *    are included in all such copies.  Other copyrights may also apply.
- */
-#include <errno.h>
-#include "angband.h"
-#include "game-world.h"
-#include "init.h"
-#include "obj-knowledge.h"
-#include "savefile.h"
-#include "save-charoutput.h"
-#include "z-file.h"
-
-/**
- * The savefile code.
  *
  * Savefiles since ~3.1 have used a block-based system.  Each savefile
  * consists of an 8-byte header, the first four bytes of which mark this
  * as a savefile, the second four bytes provide a variant ID.
  *
  * After that, each block has the format:
- * - 16-byte string giving the type of block
- * - 4-byte block version
- * - 4-byte block size
- * - 4-byte block checksum
- * ... data ...
- * padding so that block is a multiple of 4 bytes
  *
- * The savefile deosn't contain the version number of that game that saved it;
+ *   - 16-byte string giving the type of block
+ *   - 4-byte block version
+ *   - 4-byte block size
+ *   - 4-byte block checksum
+ *   - ... data ...
+ *   - padding so that block is a multiple of 4 bytes
+ *
+ * The savefile doesn't contain the version number of that game that saved it;
  * versioning is left at the individual block level.  The current code
  * keeps a list of savefile blocks to save in savers[] below, along with
  * their current versions.
@@ -55,21 +44,27 @@
  * memory, which is accessed using the wr_* and rd_* functions.  This is
  * then written out, whole, to disk, with the appropriate header.
  *
- *
  * So, if you want to make a savefile compat-breaking change, then there are
  * a few things you should do:
  *
- * - increment the version in 'savers' below
- * - add a loading function that accepts the new version (in addition to
- *   the previous loading function) to 'loaders'
- * - and watch the magic happen.
- *
+ *   - increment the version in 'savers' below
+ *   - add a loading function that accepts the new version (in addition to
+ *     the previous loading function) to 'loaders'
+ *   - and watch the magic happen.
  *
  * TODO:
- * - wr_ and rd_ should be passed a buffer to work with, rather than using
- *   the rd_ and wr_ functions with a universal buffer
- * - 
+ *   - wr_ and rd_ should be passed a buffer to work with, rather than using
+ *     the rd_ and wr_ functions with a universal buffer
  */
+
+#include <errno.h>
+#include "angband.h"
+#include "game-world.h"
+#include "init.h"
+#include "obj-knowledge.h"
+#include "savefile.h"
+#include "save-charoutput.h"
+#include "z-file.h"
 
 /**
  * Global "we've just saved" variable
@@ -168,7 +163,7 @@ static uint32_t buffer_check;
 #define SAVEFILE_HEAD_SIZE		28
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Utility
  * ------------------------------------------------------------------------ */
@@ -183,7 +178,7 @@ void note(const char *message)
 }
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Base put/get
  * ------------------------------------------------------------------------ */
@@ -216,7 +211,7 @@ static uint8_t sf_get(void)
 }
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Accessor functions
  * ------------------------------------------------------------------------ */
@@ -317,7 +312,7 @@ void pad_bytes(int n)
 }
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Savefile saving functions
  * ------------------------------------------------------------------------ */
@@ -380,7 +375,8 @@ static bool try_save(ang_file *file)
 }
 
 /**
- * Attempt to save the player in a savefile
+ * Save the player to the given location.  Returns true on success, false
+ * otherwise.
  */
 bool savefile_save(const char *path)
 {
@@ -450,7 +446,7 @@ bool savefile_save(const char *path)
 
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Savefile loading functions
  * ------------------------------------------------------------------------ */
@@ -594,7 +590,12 @@ static int get_desc(void) {
 }
 
 /**
- * Try to get the 'description' block from a savefile.  Fail gracefully.
+ * Try to get a description for the given savefile.
+ *
+ * If unable to open the file, returns NULL.  Otherwise, returns a pointer
+ * to a static buffer with the description.  That description may be empty
+ * (no description block found) or be "Invalid savefile" if the file's header
+ * is invalid.
  */
 const char *savefile_get_description(const char *path) {
 	struct blockheader b;
@@ -627,7 +628,10 @@ const char *savefile_get_description(const char *path) {
 
 
 /**
- * Load a savefile.
+ * Load the savefile given.  Return true on success, false otherwise.
+ *
+ * If `cheat_death` is true, a dead character in the save file will be
+ * resurrected after the load.
  */
 bool savefile_load(const char *path, bool cheat_death)
 {

@@ -68,14 +68,25 @@ static void build_prob(name_probs probs, const char **learn)
 }
 
 /**
- * Use W. Sheldon Simms' random name generator algorithm (Markov Chain stylee).
- * 
- * Generate a random word using the probability tables we built earlier.  
+ * Makes a random name.
+ *
+ * \param name_type is the type of name to generate.
+ * \param min is the minimum number of characters the name should have.
+ * \param max is the maximum number of characters the name should have.
+ * \param word_buf is the buffer in which to place the generated name.  It
+ * must point to at least `buflen` bytes of storage.
+ * \param buflen is the maximum number of bytes, including the terminating
+ * NUL, to write to `word_buf`.  It must be greater than `max`.
+ * \param sections holds the lists of words to use for probability calculations.
+ *
+ * Use W. Sheldon Simms' random name generator algorithm (Markov Chain style).
  * Relies on the A2I and I2A macros (and so the ASCII character set) and 
- * is_a_vowel (so the basic 5 English vowels).
+ * is_a_vowel (so the basic 5 English vowels).  Caches calculated probabilities:
+ * generating consecutive names with the same value for `name_type` will be
+ * somewhat more efficient than if `name_type` varies with each call.
  */
 size_t randname_make(randname_type name_type, size_t min, size_t max,
-					 char *word_buf, size_t buflen, const char ***sections)
+		char *word_buf, size_t buflen, const char ***sections)
 {
 	size_t lnum = 0;
 	bool found_word = false;
