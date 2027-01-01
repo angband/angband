@@ -89,15 +89,15 @@ static void info_out_list(textblock *tb, const char *list[], size_t count)
 
 
 /**
- * Fills recepticle with all the elements that correspond to the given `list`.
+ * Fills receptacle with all the elements that correspond to the given `list`.
  */
-static size_t element_info_collect(const bool list[], const char *recepticle[])
+static size_t element_info_collect(const bool list[], const char *receptacle[])
 {
 	int i, count = 0;
 
 	for (i = 0; i < ELEM_MAX; i++) {
 		if (list[i])
-			recepticle[count++] = projections[i].name;
+			receptacle[count++] = projections[i].name;
 	}
 
 	return count;
@@ -144,6 +144,7 @@ static bool describe_stats(textblock *tb, const struct object *obj,
 {
 	size_t count = 0, i;
 	bool detail = false;
+	int modifiers[OBJ_MOD_MAX];
 
 	/* Don't give exact plusses for faked ego items as each real one will
 	 * be different */
@@ -158,18 +159,35 @@ static bool describe_stats(textblock *tb, const struct object *obj,
 		known_effect = true;
 
 	/* See what we've got */
-	for (i = 0; i < OBJ_MOD_MAX; i++)
-		if (obj->known->modifiers[i]) {
+	for (i = 0; i < OBJ_MOD_MAX; i++) {
+		modifiers[i] = obj->known->modifiers[i];
+		/*
+		 * Include known values from a curse if the curse, itself, is
+		 * unknown and the curse is present on the object.
+		 */
+		if (obj->curses) {
+			size_t j;
+
+			for (j = 1; j < z_info->curse_max; ++j) {
+				if (obj->curses[j].power && curses[j].obj->known
+						&& (!obj->known->curses
+						|| !obj->known->curses[j].power)) {
+					modifiers[i] += curses[j].obj->known->modifiers[i];
+				}
+			}
+		}
+		if (modifiers[i]) {
 			count++;
 			detail = true;
 		}
+	}
 
 	if (!count)
 		return false;
 
 	for (i = 0; i < OBJ_MOD_MAX; i++) {
 		const char *desc = lookup_obj_property(OBJ_PROPERTY_MOD, i)->name;
-		int val = obj->known->modifiers[i];
+		int val = modifiers[i];
 		if (!val) continue;
 
 		/* Actual object */
@@ -189,42 +207,42 @@ static bool describe_stats(textblock *tb, const struct object *obj,
  * Describe immunities, resistances and vulnerabilities granted by an object.
  */
 static bool describe_elements(textblock *tb,
-							  const struct element_info el_info[])
+		const struct element_info el_info[])
 {
-	const char *i_descs[ELEM_MAX];
-	const char *r_descs[ELEM_MAX];
-	const char *v_descs[ELEM_MAX];
+	const char *descs[ELEM_MAX];
 	size_t i, count;
-
 	bool list[ELEM_MAX], prev = false;
 
 	/* Immunities */
-	for (i = 0; i < ELEM_MAX; i++)
+	for (i = 0; i < ELEM_MAX; i++) {
 		list[i] = (el_info[i].res_level == 3);
-	count = element_info_collect(list, i_descs);
+	}
+	count = element_info_collect(list, descs);
 	if (count) {
 		textblock_append(tb, "Provides immunity to ");
-		info_out_list(tb, i_descs, count);
+		info_out_list(tb, descs, count);
 		prev = true;
 	}
 
 	/* Resistances */
-	for (i = 0; i < ELEM_MAX; i++)
+	for (i = 0; i < ELEM_MAX; i++) {
 		list[i] = (el_info[i].res_level == 1);
-	count = element_info_collect(list, r_descs);
+	}
+	count = element_info_collect(list, descs);
 	if (count) {
 		textblock_append(tb, "Provides resistance to ");
-		info_out_list(tb, r_descs, count);
+		info_out_list(tb, descs, count);
 		prev = true;
 	}
 
 	/* Vulnerabilities */
-	for (i = 0; i < ELEM_MAX; i++)
+	for (i = 0; i < ELEM_MAX; i++) {
 		list[i] = (el_info[i].res_level == -1);
-	count = element_info_collect(list, v_descs);
+	}
+	count = element_info_collect(list, descs);
 	if (count) {
 		textblock_append(tb, "Makes you vulnerable to ");
-		info_out_list(tb, v_descs, count);
+		info_out_list(tb, descs, count);
 		prev = true;
 	}
 
@@ -820,13 +838,30 @@ static void get_known_flags(const struct object *obj, const oinfo_detail_t mode,
 {
 	/* Grab the object flags */
 	if (mode & OINFO_EGO) {
-			object_flags(obj, flags);
+		object_flags(obj, flags);
 	} else {
 		object_flags_known(obj, flags);
+	}
 
-		/* Don't include base flags when terse */
-		if (mode & OINFO_TERSE)
-			of_diff(flags, obj->kind->base->flags);
+	/*
+	 * Include any known flags from a curse if the curse, itself, is
+	 * unknown and the curse is present on the object.
+	 */
+	if (obj->curses) {
+		size_t i;
+
+		for (i = 1; i < z_info->curse_max; ++i) {
+			if (obj->curses[i].power && curses[i].obj->known
+					&& (!obj->known->curses
+					|| !obj->known->curses[i].power)) {
+				of_union(flags, curses[i].obj->known->flags);
+			}
+		}
+	}
+
+	/* Do not include base flags when terse and not describing an ego */
+	if (!(mode & OINFO_EGO) && (mode & OINFO_TERSE)) {
+		of_diff(flags, obj->kind->base->flags);
 	}
 }
 
@@ -835,33 +870,115 @@ static void get_known_flags(const struct object *obj, const oinfo_detail_t mode,
  * object/viewing mode combination.
  */
 static void get_known_elements(const struct object *obj,
-							   const oinfo_detail_t mode,
-							   struct element_info el_info[])
+		const oinfo_detail_t mode, struct element_info el_info[])
 {
 	size_t i;
+	/*
+	 * When there are curses, track vulnerabilities separately.  Apply
+	 * them after the object and all curses have been considered.
+	 */
+	bool vuln[ELEM_MAX];
 
 	/* Grab the element info */
 	for (i = 0; i < ELEM_MAX; i++) {
 		/* Report fake egos or known element info */
-		if (player->obj_k->el_info[i].res_level || (mode & OINFO_SPOIL))
+		if (player->obj_k->el_info[i].res_level || (mode & OINFO_SPOIL)) {
 			el_info[i].res_level = obj->known->el_info[i].res_level;
-		else
+		} else {
 			el_info[i].res_level = 0;
+		}
 		el_info[i].flags = obj->known->el_info[i].flags;
 
 		/* Ignoring an element: */
 		if (obj->el_info[i].flags & EL_INFO_IGNORE) {
-			/* If the object is usually destroyed, mention the ignoring; */
-			if (obj->el_info[i].flags & EL_INFO_HATES)
+			if (obj->el_info[i].flags & EL_INFO_HATES) {
+				/*
+				 * If the object is usually destroyed, mention
+				 * the ignoring.
+				 */
 				el_info[i].flags &= ~(EL_INFO_HATES);
-			/* Otherwise, don't say anything */
-			else
+			} else {
+				/* Otherwise, say nothing */
 				el_info[i].flags &= ~(EL_INFO_IGNORE);
+			}
 		}
 
 		/* Don't include hates flag when terse */
 		if (mode & OINFO_TERSE)
 			el_info[i].flags &= ~(EL_INFO_HATES);
+	}
+
+	if (!obj->curses) return;
+
+	/*
+	 * Include known elemental properties from a curse if the curse, itself,
+	 * is unknown and the curse is present on the object.  First,
+	 * initialize the separate tracking for vulnerabilities.
+	 */
+	for (i = 0; i < ELEM_MAX; i++) {
+		if (el_info[i].res_level == -1) {
+			vuln[i] = true;
+			el_info[i].res_level = 0;
+		} else {
+			vuln[i] = false;
+			assert(el_info[i].res_level == 0
+				|| el_info[i].res_level == 1
+				|| el_info[i].res_level == 3);
+		}
+	}
+
+	/* Then get the results across all the relevant curses. */
+	for (i = 1; i < z_info->curse_max; i++) {
+		size_t j;
+
+		if (!obj->curses[i].power || !curses[i].obj->known
+				|| (obj->known->curses
+				&& obj->known->curses[i].power)) {
+			continue;
+		}
+
+		for (j = 0; j < ELEM_MAX; j++) {
+			if (!player->obj_k->el_info[j].res_level) {
+				continue;
+			}
+
+			switch (curses[i].obj->known->el_info[j].res_level) {
+			case 3:
+				el_info[j].res_level = 3;
+				break;
+
+			case 1:
+				if (!el_info[j].res_level) {
+					el_info[j].res_level = 1;
+				}
+				break;
+
+			case -1:
+				vuln[j] = true;
+				break;
+
+			default:
+				assert(!curses[i].obj->known->el_info[j].res_level);
+				break;
+			}
+
+			/*
+			 * While the elemental flags can be set on curses,
+			 * they currently are not tested for elsewhere.
+			 * That is tracked by issue 6908,
+			 * https://github.com/angband/angband/issues/6908 .
+			 * Until action is taken on that issue, do nothing
+			 * here to combine the curse's element flags with
+			 * those from the object.
+			 */
+		}
+	}
+
+	/* Compute the combined result. */
+	for (i = 0; i < ELEM_MAX; i++) {
+		if (el_info[i].res_level != 3 && vuln[i]) {
+			--el_info[i].res_level;
+		}
 	}
 }
 
