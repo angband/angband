@@ -1793,6 +1793,8 @@ static void borg_notice_equipment(void)
         borg.trait[BI_TODAM] += item->to_d;
     }
 
+    borg.light_strength = borg.trait[BI_LIGHT];
+
     /* if the player has unlight count them as having light if they have none */
     if ((borg.trait[BI_CLASS] == CLASS_NECROMANCER)
         && borg.trait[BI_LIGHT] <= 0)

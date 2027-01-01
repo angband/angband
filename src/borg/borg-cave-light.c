@@ -58,10 +58,24 @@ uint8_t borg_glow_y[AUTO_LIGHT_MAX];
     borg_light_x[borg_light_n] = (x);                                          \
     borg_light_n++
 
-static bool borg_uses_unlight(void)
+bool borg_uses_unlight(void)
 {
     return borg.trait[BI_CLASS] == CLASS_NECROMANCER
-        && borg.trait[BI_LIGHT] <= 1;
+        && borg.light_strength <= 1;
+}
+
+/*
+ * How many grids the player can see without the grid being lit.  The engine
+ * lights one grid less than the light's strength.
+ */
+int borg_sight_radius(void)
+{
+    /* An unlit Necromancer sees further with level (update_view_one). */
+    if (borg_uses_unlight())
+        return MIN(1 + borg.trait[BI_CLEVEL] / 6 - borg.light_strength,
+            z_info->max_sight);
+
+    return MAX(borg.trait[BI_LIGHT] - 1, 0);
 }
 
 /*
@@ -76,12 +90,8 @@ void borg_update_light(void)
 {
     int i, x, y, min_x, max_x, min_y, max_y;
 
-    /* The engine lights one grid less than the light's strength
-     * (calc_lighting: radius = light - 1); a Necromancer in unlight
-     * sees by the unlight. */
-    int sight = MAX(borg.trait[BI_LIGHT] - 1, 0);
-    if (borg_uses_unlight())
-        sight = borg.trait[BI_LIGHT];
+    int sight = borg_sight_radius();
+    bool unlight = borg_uses_unlight();
 
     /*** Clear old grids ***/
 
@@ -98,13 +108,25 @@ void borg_update_light(void)
     borg_light_n = 0;
 
     /* Player has no lite */
-    if (borg_items[INVEN_LIGHT].iqty <= 0)
+    if (borg_items[INVEN_LIGHT].iqty <= 0 && !unlight)
         return;
 
     /*** Collect the new "lite" grids ***/
 
     /* Player grid */
     borg_cave_light_hack(borg.c.y, borg.c.x);
+
+    if (unlight) {
+        for (i = 0; i < borg_view_n && borg_light_n < AUTO_LIGHT_MAX; i++) {
+            y = borg_view_y[i];
+            x = borg_view_x[i];
+            if (!(borg_grids[y][x].info & BORG_LIGHT)
+                && distance(borg.c, loc(x, y)) <= sight) {
+                borg_cave_light_hack(y, x);
+            }
+        }
+        return;
+    }
 
     /* Radius 1 -- torch radius */
     if (sight >= 1) {
