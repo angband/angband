@@ -23,6 +23,7 @@
 
 #include "../game-world.h"
 #include "../monster.h"
+#include "../mon-timed.h"
 #include "../ui-term.h"
 
 #include "borg-cave-util.h"
@@ -119,6 +120,22 @@ static int borg_estimate_percentage_of_hp(const struct monster *m_ptr)
 }
 
 /*
+ * Use the speed that process_monsters() uses to give the monster energy.
+ * Like sleep and fear, the timed effects are read directly from the monster.
+ */
+static uint8_t borg_monster_speed(const struct monster *mon)
+{
+    int speed = mon->mspeed;
+
+    if (mon->m_timed[MON_TMD_FAST])
+        speed += 10;
+    if (mon->m_timed[MON_TMD_SLOW])
+        speed -= 2 * monster_effect_level(mon, MON_TMD_SLOW);
+
+    return MAX(0, MIN(speed, (int)N_ELEMENTS(extract_energy) - 1));
+}
+
+/*
  * Update a "new" monster
  */
 static void borg_update_kill_new(int i)
@@ -134,7 +151,7 @@ static void borg_update_kill_new(int i)
     struct monster_race *r_ptr = &r_info[kill->r_idx];
 
     /* Extract the monster speed */
-    kill->speed = (m_ptr->mspeed);
+    kill->speed = borg_monster_speed(m_ptr);
 
     /* Extract max hitpoints */
     /* This is a cheat.  Borg does not look
@@ -317,7 +334,7 @@ static void borg_update_kill_old(int i)
     kill->m_idx = square_monster(cave, loc(kill->pos.x, kill->pos.y))->midx;
 
     /* Extract the monster speed */
-    kill->speed = (m_ptr->mspeed);
+    kill->speed = borg_monster_speed(m_ptr);
 
     /* Player energy per game turn */
     e = extract_energy[borg.trait[BI_SPEED]];
