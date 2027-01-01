@@ -29,10 +29,13 @@
 #include "player-util.h"
 #include "trap.h"
 
-/**
+/*
  * ------------------------------------------------------------------------
  * General trap routines
  * ------------------------------------------------------------------------ */
+/**
+ * Array of z_info->trap_max elements with the trap kinds configured by trap.txt
+ */
 struct trap_kind *trap_info;
 
 /**
@@ -291,7 +294,7 @@ bool square_remove_all_traps_with_flag(struct chunk *c, struct loc grid,
 	return removed;
 }
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Player traps
  * ------------------------------------------------------------------------ */

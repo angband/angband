@@ -32,9 +32,7 @@ typedef enum {
 
 extern const char *** name_sections;
 
-/**
- * Make a random name.
- */
-extern size_t randname_make(randname_type name_type, size_t min, size_t max, char *word_buf, size_t buflen, const char ***wordlist);
+extern size_t randname_make(randname_type name_type, size_t min, size_t max,
+		char *word_buf, size_t buflen, const char ***sections);
 
 #endif /* RANDNAME_H */

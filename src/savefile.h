@@ -22,42 +22,24 @@
 #define ITEM_VERSION	5
 #define EGO_ART_KNOWN 0xffffffff
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Savefile API
  * ------------------------------------------------------------------------ */
 
-/**
- * Global "we've just saved" variable
- */
 extern bool character_saved;
 
-/**
- * Save to the given location.  Returns true on success, false otherwise.
- */
 bool savefile_save(const char *path);
-
-/**
- * Load the savefile given.  Returns true on succcess, false otherwise.
- */
 bool savefile_load(const char *path, bool cheat_death);
 
-/**
- * Try to get a description for this savefile.
- */
 const char *savefile_get_description(const char *path);
 
-/**
- * Fill the given buffer with the panic save equivalent for a savefile.
- */
 void savefile_get_panic_name(char *buffer, size_t len, const char *path);
 
-
-/**
+/*
  * ------------------------------------------------------------------------
  * Detailed saving and loading functions
  * ------------------------------------------------------------------------ */
-
 
 /* Utility */
 void note(const char *msg);
@@ -79,8 +61,6 @@ void rd_u32b(uint32_t *ip);
 void rd_s32b(int32_t *ip);
 void rd_string(char *str, int max);
 void strip_bytes(int n);
-
-
 
 /* load.c */
 int rd_randomizer(void);
@@ -131,6 +111,5 @@ void wr_monster_groups(void);
 void wr_ghost(void);
 void wr_history(void);
 void wr_traps(void);
-
 
 #endif /* INCLUDED_SAVEFILE_H */

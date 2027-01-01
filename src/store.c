@@ -46,7 +46,7 @@
 
 static void store_maint(struct store *s);
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Constants and definitions
  * ------------------------------------------------------------------------ */
@@ -121,13 +121,10 @@ static void cleanup_stores(void)
 }
 
 
-/**
+/*
  * ------------------------------------------------------------------------
- * Edit file parsing
+ * Parsing for store.txt
  * ------------------------------------------------------------------------ */
-
-
-/** store.txt **/
 
 static enum parser_error parse_store(struct parser *p) {
 	int feat = lookup_feat_code(parser_getstr(p, "feat"));
@@ -325,7 +322,7 @@ static struct file_parser store_parser = {
 };
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Other init stuff
  * ------------------------------------------------------------------------ */
@@ -362,9 +359,6 @@ struct init_module store_module = {
 	.init = store_init,
 	.cleanup = cleanup_stores
 };
-
-
-
 
 
 /**
@@ -413,7 +407,7 @@ static bool store_sale_should_reduce_stock(struct store *store,
 }
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Utilities
  * ------------------------------------------------------------------------ */
@@ -423,7 +417,7 @@ static bool store_sale_should_reduce_stock(struct store *store,
 #define ONE_OF(x)	x[randint0(N_ELEMENTS(x))]
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Flavour text stuff
  * ------------------------------------------------------------------------ */
@@ -508,9 +502,7 @@ static void purchase_analyze(int price, int value, int guess)
 }
 
 
-
-
-/**
+/*
  * ------------------------------------------------------------------------
  * Check if a store will buy an object
  * ------------------------------------------------------------------------ */
@@ -557,7 +549,7 @@ static bool store_will_buy(struct store *store, const struct object *obj)
 }
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Basics: pricing, generation, etc.
  * ------------------------------------------------------------------------ */
@@ -1503,7 +1495,7 @@ void store_shuffle(struct store *store)
 
 
 
-/**
+/*
  * ------------------------------------------------------------------------
  * Higher-level code
  * ------------------------------------------------------------------------ */
