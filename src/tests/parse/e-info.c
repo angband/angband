@@ -68,6 +68,7 @@ int setup_tests(void **state) {
 	 */
 	z_info = mem_zalloc(sizeof(*z_info));
 	z_info->k_max = (uint16_t) N_ELEMENTS(dummy_kinds);
+	z_info->simple_kind_max = z_info->k_max;
 	k_info = dummy_kinds;
 	z_info->act_max = (uint16_t) N_ELEMENTS(dummy_activations);
 	activations = dummy_activations;
@@ -265,9 +266,9 @@ static int test_alloc_bad0(void *state) {
 static int test_type0(void *state) {
 	struct parser *p = (struct parser*) state;
 	enum parser_error r = parser_parse(p, "type:sword");
+	size_t flgsz = FLAG_SIZE(z_info->simple_kind_max);
 	bool valid = true;
 	struct ego_item *e;
-	struct poss_item *pi;
 	bool *marked;
 	int i;
 
@@ -276,13 +277,19 @@ static int test_type0(void *state) {
 	notnull(e);
 	/* Find all the swords that were included. */
 	marked = mem_zalloc(z_info->k_max * sizeof(*marked));
-	for (pi = e->poss_items; pi; pi = pi->next) {
-		if (pi->kidx < z_info->k_max) {
-			if (k_info[pi->kidx].tval == TV_SWORD) {
-				marked[pi->kidx] = true;
+	if (e->poss_items) {
+		int flag;
+
+		for (flag = flag_next(e->poss_items, flgsz, FLAG_START);
+				flag != FLAG_END; flag = flag_next(
+				e->poss_items, flgsz, flag + 1)) {
+			if (flag > 0 && flag < z_info->k_max) {
+				if (k_info[flag].tval == TV_SWORD) {
+					marked[flag] = true;
+				}
+			} else {
+				valid = false;
 			}
-		} else {
-			valid = false;
 		}
 	}
 	/*
@@ -315,15 +322,20 @@ static int test_item0(void *state) {
 	enum parser_error r = parser_parse(p, "item:helm:Skullcap");
 	bool valid = true, found = false;
 	struct ego_item *e;
-	struct poss_item *pi;
+	size_t flgsz;
+	int flag;
 
 	eq(r, PARSE_ERROR_NONE);
-	e = (struct ego_item*) parser_priv(p);
+	e = (struct ego_item*)parser_priv(p);
 	notnull(e);
-	for (pi = e->poss_items; pi && !found; pi = pi->next) {
-		if (pi->kidx < z_info->k_max) {
-			if (k_info[pi->kidx].tval == TV_HELM
-					&& my_stristr(k_info[pi->kidx].name,
+	notnull(e->poss_items);
+	flgsz = FLAG_SIZE(z_info->simple_kind_max);
+	for (flag = flag_next(e->poss_items, flgsz, FLAG_START); flag
+			!= FLAG_END; flag = flag_next(e->poss_items, flgsz,
+			flag + 1)) {
+		if (flag > 0 && flag < z_info->k_max) {
+			if (k_info[flag].tval == TV_HELM
+					&& my_stristr(k_info[flag].name,
 					"Skullcap")) {
 				found = true;
 			}

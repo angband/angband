@@ -2264,6 +2264,7 @@ static errr finish_parse_object(struct parser *p) {
 		mem_free(k);
 	}
 	z_info->k_max += 1;
+	z_info->simple_kind_max = z_info->k_max;
 	z_info->ordinary_kind_max = z_info->k_max;
 
 	parser_destroy(p);
@@ -2349,7 +2350,7 @@ static enum parser_error parse_ego_alloc(struct parser *p) {
 }
 
 static enum parser_error parse_ego_type(struct parser *p) {
-	struct poss_item *poss;
+	size_t flgsz = FLAG_SIZE(z_info->simple_kind_max);
 	int i;
 	int tval = tval_find_idx(parser_getsym(p, "tval"));
 	bool found_one_kind = false;
@@ -2362,12 +2363,13 @@ static enum parser_error parse_ego_type(struct parser *p) {
 		return PARSE_ERROR_UNRECOGNISED_TVAL;
 	}
 	/* Find all the right object kinds */
-	for (i = 0; i < z_info->k_max; i++) {
+	for (i = 1; i < z_info->simple_kind_max; i++) {
 		if (k_info[i].tval != tval) continue;
-		poss = mem_zalloc(sizeof(struct poss_item));
-		poss->kidx = i;
-		poss->next = e->poss_items;
-		e->poss_items = poss;
+		if (!e->poss_items) {
+			e->poss_items = mem_zalloc(flgsz
+				* sizeof(*e->poss_items));
+		}
+		(void)flag_on(e->poss_items, flgsz, i);
 		found_one_kind = true;
 	}
 
@@ -2378,10 +2380,11 @@ static enum parser_error parse_ego_type(struct parser *p) {
 }
 
 static enum parser_error parse_ego_item(struct parser *p) {
-	struct poss_item *poss;
+	struct ego_item *e = parser_priv(p);
+	const struct object_kind *k;
+	size_t flgsz = FLAG_SIZE(z_info->simple_kind_max);
 	int tval = tval_find_idx(parser_getsym(p, "tval"));
 	int sval = lookup_sval(tval, parser_getsym(p, "sval"));
-	struct ego_item *e = parser_priv(p);
 
 	if (!e) {
 		return PARSE_ERROR_MISSING_RECORD_HEADER;
@@ -2392,12 +2395,15 @@ static enum parser_error parse_ego_item(struct parser *p) {
 	if (sval < 0) {
 		return PARSE_ERROR_UNRECOGNISED_SVAL;
 	}
-	poss = mem_zalloc(sizeof(struct poss_item));
-	poss->kidx = lookup_kind(tval, sval)->kidx;
-	poss->next = e->poss_items;
-	e->poss_items = poss;
-	return (poss->kidx <= 0) ?
-		PARSE_ERROR_INVALID_ITEM_NUMBER : PARSE_ERROR_NONE;
+	k = lookup_kind(tval, sval);
+	if (!k || !k->kidx || k->kidx >= z_info->simple_kind_max) {
+		return PARSE_ERROR_INVALID_ITEM_NUMBER;
+	}
+	if (!e->poss_items) {
+		e->poss_items = mem_zalloc(flgsz * sizeof(*e->poss_items));
+	}
+	(void)flag_on(e->poss_items, flgsz, k->kidx);
+	return PARSE_ERROR_NONE;
 }
 
 static enum parser_error parse_ego_combat(struct parser *p) {
@@ -2714,20 +2720,13 @@ static void cleanup_ego(void)
 	int idx;
 	for (idx = 0; idx < z_info->e_max; idx++) {
 		struct ego_item *ego = &e_info[idx];
-		struct poss_item *poss;
 
 		string_free(ego->name);
 		string_free(ego->text);
 		mem_free(ego->brands);
 		mem_free(ego->slays);
 		mem_free(ego->curses);
-
-		poss = ego->poss_items;
-		while (poss) {
-			struct poss_item *next = poss->next;
-			mem_free(poss);
-			poss = next;
-		}
+		mem_free(ego->poss_items);
 	}
 	mem_free(e_info);
 }

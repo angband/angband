@@ -452,14 +452,6 @@ extern struct artifact_upkeep *aup_info;
 
 
 /**
- * Structure for possible object kinds for an ego item
- */
-struct poss_item {
-	uint32_t kidx;
-	struct poss_item *next;
-};
-
-/**
  * Information about an ego
  */
 struct ego_item {
@@ -471,6 +463,14 @@ struct ego_item {
 						description of an item that is
 						known to have the ego or of
 						the ego itself */
+
+	bitflag *poss_items;		/**< Dynamically allocated bitflag array
+						with n elements where n =
+						FLAG_SIZE(
+						z_info->simple_kind_max);
+						flag_has(poss_items, n, i) is
+						true if an ordinary kind with
+						index i can have this ego */
 
 	uint32_t eidx;			/**< Zero-based index in the e_info
 						array */
@@ -507,9 +507,6 @@ struct ego_item {
 	int alloc_prob; 		/**< Chance of being generated (i.e. rarity) */
 	int alloc_min;			/**< Minimum depth (can appear earlier) */
 	int alloc_max;			/**< Maximum depth (will NEVER appear deeper) */
-
-	struct poss_item *poss_items;	/**< Linked list of object kinds that
-						can have this ego */
 
 	random_value to_h;		/**< Extra to-hit bonus */
 	random_value to_d;		/**< Extra to-dam bonus */

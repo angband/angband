@@ -2430,14 +2430,16 @@ textblock *object_info_ego(struct ego_item *ego)
 	textblock *result;
 
 	if (ego->poss_items) {
-		size_t i;
+		size_t flgsz = FLAG_SIZE(z_info->simple_kind_max);
+		int flag;
 
-		for (i = 0; i < z_info->k_max; i++) {
-			kind = &k_info[i];
-			if (!kind->name)
-				continue;
-			if (i == ego->poss_items->kidx)
+		for (flag = flag_next(ego->poss_items, flgsz, FLAG_START);
+				flag != FLAG_END; flag = flag_next(
+				ego->poss_items, flgsz, flag + 1)) {
+			if (k_info[flag].name) {
+				kind = &k_info[flag];
 				break;
+			}
 		}
 	}
 	if (!kind) {
