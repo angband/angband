@@ -77,9 +77,9 @@ void stat_grid_counter(struct chunk *c, struct grid_counter_pred *gpreds,
 void stat_grid_counter_simple(struct chunk *c, struct grid_counts counts[3]);
 
 /* wiz-spoil.c */
-void spoil_artifact(const char *fname);
-void spoil_mon_desc(const char *fname);
-void spoil_mon_info(const char *fname);
-void spoil_obj_desc(const char *fname);
+int spoil_artifact(const char *fname);
+int spoil_mon_desc(const char *fname);
+int spoil_mon_info(const char *fname);
+int spoil_obj_desc(const char *fname);
 
 #endif /* !INCLUDED_WIZARD_H */

@@ -19,6 +19,7 @@
 #include "angband.h"
 #include "buildid.h"
 #include "cmds.h"
+#include "game-input.h"
 #include "game-world.h"
 #include "init.h"
 #include "mon-lore.h"
@@ -201,14 +202,17 @@ static void kind_info(char *buf, size_t buf_len, char *dam, size_t dam_len,
 
 /**
  * Create a spoiler file for items
+ *
+ * \return zero if successful or a non-zero value if not successful
  */
-void spoil_obj_desc(const char *fname)
+int spoil_obj_desc(const char *fname)
 {
 	int i, k, s, t, n = 0;
 	uint16_t *who;
 	char buf[1024];
 	char wgt[80];
 	char dam[80];
+	char dummy;
 	const char *format = "%-51s  %7s%6s%4s%9s\n";
 
 	/* Open the file */
@@ -217,8 +221,12 @@ void spoil_obj_desc(const char *fname)
 
 	/* Oops */
 	if (!fh) {
-		msg("Cannot create spoiler file.");
-		return;
+		(void)get_com("Cannot create spoiler file.  Press any key to "
+			"continue.", &dummy);
+		if (!get_com_hook) {
+			plog_fmt("Cannot create spoiler file, %s.", fname);
+		}
+		return 1;
 	}
 
 	/* Allocate the "who" array */
@@ -327,12 +335,18 @@ void spoil_obj_desc(const char *fname)
 
 	/* Check for errors */
 	if (!file_close(fh)) {
-		msg("Cannot close spoiler file.");
-		return;
+		(void)get_com("Cannot close spoiler file.  Press any key to "
+			"continue.", &dummy);
+		if (!get_com_hook) {
+			plog_fmt("Cannot close spoiler file, %s.", fname);
+		}
+		return 1;
 	}
 
 	/* Message */
-	msg("Successfully created a spoiler file.");
+	(void)get_com("Successfully created a spoiler file.  Press any key to "
+		"continue.", &dummy);
+	return 0;
 }
 
 
@@ -377,11 +391,14 @@ static const grouper group_artifact[] =
 
 /**
  * Create a spoiler file for artifacts
+ *
+ * \return zero if successful or a non-zero value if not successful
  */
-void spoil_artifact(const char *fname)
+int spoil_artifact(const char *fname)
 {
 	int i, j;
 	char buf[1024];
+	char dummy;
 
 	/* Build the filename */
 	path_build(buf, sizeof(buf), ANGBAND_DIR_USER, fname);
@@ -389,8 +406,12 @@ void spoil_artifact(const char *fname)
 
 	/* Oops */
 	if (!fh) {
-		msg("Cannot create spoiler file.");
-		return;
+		(void)get_com("Cannot create spoiler file.  Press any key to "
+			"continue.", &dummy);
+		if (!get_com_hook) {
+			plog_fmt("Cannot create spoiler file, %s.", fname);
+		}
+		return 1;
 	}
 
 	/* Dump to the spoiler file */
@@ -475,12 +496,18 @@ void spoil_artifact(const char *fname)
 
 	/* Check for errors */
 	if (!file_close(fh)) {
-		msg("Cannot close spoiler file.");
-		return;
+		(void)get_com("Cannot close spoiler file.  Press any key to "
+			"continue.", &dummy);
+		if (!get_com_hook) {
+			plog_fmt("Cannot close spoiler file, %s.", fname);
+		}
+		return 1;
 	}
 
 	/* Message */
-	msg("Successfully created a spoiler file.");
+	(void)get_com("Successfully created a spoiler file.  Press any key to "
+		"continue.", &dummy);
+	return 0;
 }
 
 
@@ -490,8 +517,10 @@ void spoil_artifact(const char *fname)
  * ------------------------------------------------------------------------ */
 /**
  * Create a brief spoiler file for monsters
+ *
+ * \return zero if successful or a non-zero value if not successful
  */
-void spoil_mon_desc(const char *fname)
+int spoil_mon_desc(const char *fname)
 {
 	int i, n = 0;
 
@@ -504,6 +533,7 @@ void spoil_mon_desc(const char *fname)
 	char ac[80];
 	char hp[80];
 	char exp[80];
+	char dummy;
 	char *mbbuf;
 
 	uint16_t *who;
@@ -514,8 +544,12 @@ void spoil_mon_desc(const char *fname)
 
 	/* Oops */
 	if (!fh) {
-		msg("Cannot create spoiler file.");
-		return;
+		(void)get_com("Cannot create spoiler file.  Press any key to "
+			"continue.", &dummy);
+		if (!get_com_hook) {
+			plog_fmt("Cannot create spoiler file, %s.", fname);
+		}
+		return 1;
 	}
 
 	/* Dump the header */
@@ -619,12 +653,18 @@ void spoil_mon_desc(const char *fname)
 
 	/* Check for errors */
 	if (!file_close(fh)) {
-		msg("Cannot close spoiler file.");
-		return;
+		(void)get_com("Cannot close spoiler file.  Press any key to "
+			"continue.", &dummy);
+		if (!get_com_hook) {
+			plog_fmt("Cannot close spoiler file, %s.", fname);
+		}
+		return 1;
 	}
 
 	/* Worked */
-	msg("Successfully created a spoiler file.");
+	(void)get_com("Successfully created a spoiler file.  Press any key to "
+		"continue.", &dummy);
+	return 0;
 }
 
 
@@ -638,10 +678,13 @@ void spoil_mon_desc(const char *fname)
 
 /**
  * Create a spoiler file for monsters (-SHAWN-)
+ *
+ * \return zero if successful or a non-zero value if not successful
  */
-void spoil_mon_info(const char *fname)
+int spoil_mon_info(const char *fname)
 {
 	char buf[1024];
+	char dummy;
 	int i, n;
 	uint16_t *who;
 	int count = 0;
@@ -653,8 +696,12 @@ void spoil_mon_info(const char *fname)
 	fh = file_open(buf, MODE_WRITE, FTYPE_TEXT);
 
 	if (!fh) {
-		msg("Cannot create spoiler file.");
-		return;
+		(void)get_com("Cannot create spoiler file.  Press any key to "
+			"continue.", &dummy);
+		if (!get_com_hook) {
+			plog_fmt("Cannot create spoiler file, %s.", fname);
+		}
+		return 1;
 	}
 
 	/* Dump the header */
@@ -741,9 +788,15 @@ void spoil_mon_info(const char *fname)
 
 	/* Check for errors */
 	if (!file_close(fh)) {
-		msg("Cannot close spoiler file.");
-		return;
+		(void)get_com("Cannot close spoiler file.  Press any key to "
+			"continue.", &dummy);
+		if (!get_com_hook) {
+			plog_fmt("Cannot close spoiler file, %s.", fname);
+		}
+		return 1;
 	}
 
-	msg("Successfully created a spoiler file.");
+	(void)get_com("Successfully created a spoiler file.  Press any key to "
+		"continue.", &dummy);
+	return 0;
 }

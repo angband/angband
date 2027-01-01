@@ -34,7 +34,7 @@
 
 static struct {
 	char letter;
-	void (*func)(const char*);
+	int (*func)(const char*);
 	bool enabled;
 	const char *path;
 } opts[] = {
@@ -161,10 +161,6 @@ static uint32_t parse_seed(const char *src)
  * wiz-spoil.c, that would require writing to a temporary file and then
  * copying the contents of that file to standard output.  Don't have temporary
  * file support in z-file.c so punting on that for now.
- *
- * The functions in wiz-spoil.c don't provide any feedback about whether the
- * operation failed so the exit code will always indicate success even if there
- * was a problem.
  */
 errr init_spoil(int argc, char *argv[]) {
 	/* Skip over argv[0] */
@@ -358,7 +354,9 @@ errr init_spoil(int argc, char *argv[]) {
 		flavor_set_all_aware();
 		for (i = 0; i < (int)N_ELEMENTS(opts); ++i) {
 			if (!opts[i].enabled) continue;
-			(*(opts[i].func))(opts[i].path);
+			if ((*(opts[i].func))(opts[i].path)) {
+				result = 1;
+			}
 		}
 	}
 
